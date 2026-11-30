@@ -1,0 +1,34 @@
+{
+  "uid": "syncpulse-outlook-hubspot-app",
+  "type": "app",
+  "config": {
+    "name": "SyncPulse Outlook Calendar Sync",
+    "description": "Cloud-first Outlook Calendar to HubSpot sync with recurring event support, CRM hygiene rules, Deal/Company/Owner mapping, and proactive sync health monitoring.",
+    "distribution": "marketplace",
+    "auth": {
+      "type": "oauth",
+      "redirectUrls": [
+        "http://localhost:4555/api/auth/hubspot/callback"
+      ],
+      "requiredScopes": [
+        "crm.objects.contacts.read",
+        "crm.objects.contacts.write",
+        "crm.objects.companies.read",
+        "crm.objects.companies.write",
+        "crm.objects.deals.read",
+        "crm.objects.deals.write",
+        "crm.objects.owners.read"
+      ],
+      "optionalScopes": [],
+      "conditionallyRequiredScopes": []
+    },
+    "permittedUrls": {
+      "fetch": [
+        "https://api.hubapi.com",
+        "https://graph.microsoft.com"
+      ],
+      "iframe": [],
+      "img": []
+    }
+  }
+}

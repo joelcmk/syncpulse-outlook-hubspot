@@ -1,0 +1,10 @@
+node_modules/
+dist/
+server/dist/
+client/dist/
+.env
+data/
+.DS_Store
+*.log
+hubspot.config.yml
+office365-calendar-reviews.xlsx
