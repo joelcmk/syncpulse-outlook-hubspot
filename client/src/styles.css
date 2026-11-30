@@ -1098,6 +1098,16 @@ html {
   color: var(--muted);
 }
 
+.live-dot-inline {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  vertical-align: middle;
+  margin-right: 3px;
+}
+
 .beta-compact {
   display: inline-block;
   max-width: 600px;
@@ -1498,6 +1508,13 @@ html {
   color: var(--muted);
 }
 
+.beta-email-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
 .beta-email-form {
   display: flex;
   align-items: center;
@@ -1512,6 +1529,11 @@ html {
   border-radius: 6px;
 }
 
+.beta-email-microcopy {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
 .beta-email-success {
   display: inline-flex;
   align-items: center;
@@ -1522,54 +1544,81 @@ html {
 }
 
 .beta-email-error {
-  width: 100%;
   font-size: 12px;
   color: #991b1b;
 }
 
 /* ---------------- Pricing ---------------- */
-.pricing-card {
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.pricing-col {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 22px 24px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.pricing-card h3 {
-  margin: 8px 0 6px;
-  font-size: 21px;
-  font-weight: 800;
+.pricing-col-featured {
+  border-color: #c2410c;
+  box-shadow: 0 4px 16px rgba(194, 65, 12, 0.06);
 }
 
-.pricing-card p {
-  margin: 0;
-  max-width: 600px;
-  font-size: 13.5px;
-  color: var(--muted);
-  line-height: 1.55;
-}
-
-.pricing-price {
-  text-align: right;
+.pricing-col-price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
 }
 
 .price-amount {
-  font-size: 36px;
+  font-size: 34px;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--text);
   line-height: 1;
 }
 
-.price-sub {
-  margin-top: 4px;
-  font-size: 12px;
+.price-period {
+  font-size: 13.5px;
   color: var(--muted);
+  font-weight: 500;
+}
+
+.pricing-col-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.pricing-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pricing-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.pricing-list svg {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 /* ---------------- Security ---------------- */
@@ -1701,32 +1750,50 @@ html {
   color: #166534;
 }
 
-/* ---------------- FAQ & Final CTA ---------------- */
-.faq-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
-.faq-card {
+/* ---------------- FAQ Accordion & Final CTA ---------------- */
+.faq-accordion {
+  max-width: 780px;
+  margin: 0 auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 16px;
+  overflow: hidden;
 }
 
-.faq-card h4 {
-  margin: 0 0 6px;
+.faq-item {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.faq-item:last-child {
+  border-bottom: none;
+}
+
+.faq-trigger {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
   font-size: 14px;
   font-weight: 700;
   color: var(--text);
+  cursor: pointer;
 }
 
-.faq-card p {
+.faq-trigger:hover {
+  background: #f8fafc;
+}
+
+.faq-answer {
   margin: 0;
-  font-size: 13px;
+  padding: 0 18px 15px;
+  font-size: 13.5px;
   color: var(--muted);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .final-cta-card {
@@ -1781,7 +1848,7 @@ html {
   .group-cards,
   .steps-grid,
   .quote-grid,
-  .faq-grid {
+  .pricing-grid {
     grid-template-columns: 1fr;
   }
   .preview-row {
@@ -1809,8 +1876,9 @@ html {
     overflow-x: auto;
     max-width: 100%;
   }
-  .pricing-price {
-    text-align: left;
+  .beta-email-wrap {
+    align-items: flex-start;
+    width: 100%;
   }
   .beta-email-form,
   .beta-email-form .input {

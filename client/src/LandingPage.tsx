@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
   BellRing,
@@ -6,6 +6,8 @@ import {
   Calendar,
   CalendarOff,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Eye,
   Filter,
   KeyRound,
@@ -134,11 +136,26 @@ export default function LandingPage({
   busy,
 }: LandingPageProps) {
   const [betaOpen, setBetaOpen] = useState(false);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [liveTenants, setLiveTenants] = useState<number | null>(null);
   const [previewFilter, setPreviewFilter] = useState<PreviewFilter>("all");
   const [previewSearch, setPreviewSearch] = useState("");
   const [betaEmail, setBetaEmail] = useState("");
   const [betaState, setBetaState] = useState<"idle" | "submitting" | "done" | "error">("idle");
   const [betaMessage, setBetaMessage] = useState("");
+
+  useEffect(() => {
+    fetch("/api/health")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data.tenants === "number" && data.tenants > 0) {
+          setLiveTenants(data.tenants);
+        }
+      })
+      .catch(() => {
+        // non-blocking
+      });
+  }, []);
 
   const filteredPreview = PREVIEW_ITEMS.filter((item) => {
     if (previewFilter !== "all" && item.status !== previewFilter) return false;
@@ -242,7 +259,17 @@ export default function LandingPage({
           </div>
 
           <p className="hero-trust-line">
-            Built from the top gaps across 1,545 HubSpot App Marketplace reviews.
+            {liveTenants !== null ? (
+              <>
+                <span className="live-dot-inline" />{" "}
+                <strong>
+                  {liveTenants} HubSpot {liveTenants === 1 ? "portal" : "portals"} connected
+                </strong>{" "}
+                in beta · Built from 1,545 Marketplace reviews.
+              </>
+            ) : (
+              "Built from the top gaps across 1,545 HubSpot App Marketplace reviews."
+            )}
           </p>
 
           {/* Compact 1-line inline beta reassurance */}
@@ -492,28 +519,31 @@ export default function LandingPage({
                 <CheckCircle2 size={15} /> {betaMessage}
               </div>
             ) : (
-              <form className="beta-email-form" onSubmit={handleBetaSignup}>
-                <input
-                  className="input"
-                  type="email"
-                  required
-                  placeholder="you@company.com"
-                  value={betaEmail}
-                  onChange={(e) => setBetaEmail(e.target.value)}
-                  aria-label="Work email for beta access"
-                />
-                <button
-                  className="btn btn-dark"
-                  type="submit"
-                  disabled={betaState === "submitting"}
-                >
-                  <Mail size={14} />{" "}
-                  {betaState === "submitting" ? "Sending..." : "Get beta access"}
-                </button>
+              <div className="beta-email-wrap">
+                <form className="beta-email-form" onSubmit={handleBetaSignup}>
+                  <input
+                    className="input"
+                    type="email"
+                    required
+                    placeholder="you@company.com"
+                    value={betaEmail}
+                    onChange={(e) => setBetaEmail(e.target.value)}
+                    aria-label="Work email for beta access"
+                  />
+                  <button
+                    className="btn btn-dark"
+                    type="submit"
+                    disabled={betaState === "submitting"}
+                  >
+                    <Mail size={14} />{" "}
+                    {betaState === "submitting" ? "Sending..." : "Get beta access"}
+                  </button>
+                </form>
+                <div className="beta-email-microcopy">One setup guide, no spam.</div>
                 {betaState === "error" && (
                   <span className="beta-email-error">{betaMessage}</span>
                 )}
-              </form>
+              </div>
             )}
           </div>
         </section>
@@ -547,21 +577,55 @@ export default function LandingPage({
           </div>
         </section>
 
-        {/* Pricing Section */}
+        {/* Two-Column Pricing Section */}
         <section id="pricing" className="landing-section">
-          <div className="pricing-card">
-            <div>
-              <span className="group-label">Pricing</span>
-              <h3>Free during beta</h3>
-              <p>
-                Full access to shared calendars, CRM hygiene rules, Deal/Company mapping, and audit logs
-                while we complete HubSpot Marketplace review. Simple per-portal team pricing will launch
-                after beta — early testers keep founding pricing.
+          <div className="section-heading">
+            <h3>Simple, transparent pricing</h3>
+            <p>Flat per-portal pricing — no per-seat surprises.</p>
+          </div>
+          <div className="pricing-grid">
+            <div className="pricing-col pricing-col-featured">
+              <span className="group-label">During Beta</span>
+              <div className="pricing-col-price">
+                <span className="price-amount">$0</span>
+                <span className="price-period">/ month</span>
+              </div>
+              <p className="pricing-col-desc">
+                Full access while we complete HubSpot App Marketplace verification.
               </p>
+              <ul className="pricing-list">
+                <li>
+                  <CheckCircle2 size={14} color="#15803d" /> Shared, secondary &amp; recurring calendar sync
+                </li>
+                <li>
+                  <CheckCircle2 size={14} color="#15803d" /> CRM hygiene rules, open-deal &amp; owner mapping
+                </li>
+                <li>
+                  <CheckCircle2 size={14} color="#15803d" /> Dry-run preview, full audit log &amp; health alerts
+                </li>
+              </ul>
             </div>
-            <div className="pricing-price">
-              <div className="price-amount">$0</div>
-              <div className="price-sub">during beta · no card required</div>
+
+            <div className="pricing-col">
+              <span className="group-label">After Beta</span>
+              <div className="pricing-col-price">
+                <span className="price-amount">$29–$49</span>
+                <span className="price-period">/ portal / mo</span>
+              </div>
+              <p className="pricing-col-desc">
+                Simple per-portal team pricing after Marketplace launch — never billed per seat.
+              </p>
+              <ul className="pricing-list">
+                <li>
+                  <CheckCircle2 size={14} color="#15803d" /> Founding beta testers keep 50% off founding pricing
+                </li>
+                <li>
+                  <CheckCircle2 size={14} color="#15803d" /> No credit card required during beta
+                </li>
+                <li>
+                  <CheckCircle2 size={14} color="#15803d" /> Disconnect or cancel in 1 click anytime
+                </li>
+              </ul>
             </div>
           </div>
         </section>
@@ -607,18 +671,29 @@ export default function LandingPage({
           </div>
         </section>
 
-        {/* FAQ Section */}
+        {/* FAQ Accordion Section */}
         <section id="faq" className="landing-section">
           <div className="section-heading">
             <h3>Frequently asked questions</h3>
           </div>
-          <div className="faq-grid">
-            {FAQ_ITEMS.map((item) => (
-              <div key={item.q} className="faq-card">
-                <h4>{item.q}</h4>
-                <p>{item.a}</p>
-              </div>
-            ))}
+          <div className="faq-accordion">
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openFaqIdx === idx;
+              return (
+                <div key={item.q} className="faq-item">
+                  <button
+                    type="button"
+                    className="faq-trigger"
+                    onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
+                  >
+                    <span>{item.q}</span>
+                    {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                  {isOpen && <p className="faq-answer">{item.a}</p>}
+                </div>
+              );
+            })}
           </div>
         </section>
 
