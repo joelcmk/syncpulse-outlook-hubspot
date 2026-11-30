@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import {
   Activity,
   ArrowRight,
+  BellRing,
   Building2,
   Calendar,
+  CalendarOff,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -11,7 +13,9 @@ import {
   Filter,
   KeyRound,
   Link2,
+  ListChecks,
   Lock,
+  Quote,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -86,6 +90,38 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     timeAgo: "1h ago",
   },
 ];
+
+/**
+ * Real, publicly posted reviews of HubSpot's native Outlook Calendar integration
+ * (HubSpot App Marketplace, office365-calendar listing). Source: office365-calendar-reviews.xlsx.
+ * These describe the PROBLEM SyncPulse solves — they are not SyncPulse testimonials.
+ * Add real SyncPulse beta-tester quotes to BETA_TESTIMONIALS once you have written permission.
+ */
+const MARKETPLACE_PAIN_QUOTES = [
+  {
+    quote: "It always disconnects and never lets you know it's not connected.",
+    author: "Barkley, R.",
+    rating: 1,
+    year: 2025,
+    solvedBy: "Health alerts + server-side sync",
+  },
+  {
+    quote: "It's not syncing all calendar items and nobody from our team can figure out why.",
+    author: "Zautcke, N.",
+    rating: 1,
+    year: 2025,
+    solvedBy: "Audit log explains every skip",
+  },
+  {
+    quote: "Having to re-login every single day is annoying. Generating \"leads\" that are just internal emails is frustrating.",
+    author: "Totten, M.",
+    rating: 2,
+    year: 2025,
+    solvedBy: "No add-in + excluded domains",
+  },
+];
+
+const BETA_TESTIMONIALS: Array<{ quote: string; name: string; role: string }> = [];
 
 export default function LandingPage({
   oauthConfigured,
@@ -195,8 +231,8 @@ export default function LandingPage({
                 <Link2 size={16} /> HubSpot OAuth (Configure .env)
               </button>
             )}
-            <a className="btn btn-lg" href="#how-it-works">
-              <Eye size={16} /> See How It Works
+            <a className="btn btn-lg" href="#sample-preview">
+              <Eye size={16} /> See a sample sync
             </a>
           </div>
 
@@ -248,7 +284,7 @@ export default function LandingPage({
               <span className="dot green" />
               <span className="preview-bar-title">SyncPulse Audit Log</span>
               <span className="live-pill">
-                <span className="live-dot" /> Live Preview
+                <span className="live-dot" /> Sample data
               </span>
             </div>
             <div className="preview-controls">
@@ -359,14 +395,23 @@ export default function LandingPage({
             {/* Group 2: Hygiene */}
             <div className="feature-group">
               <div className="group-label group-hygiene">Hygiene</div>
-              <div className="group-cards group-cards-two">
+              <div className="group-cards">
                 <div className="feature-card">
                   <div className="feature-icon icon-hygiene">
                     <Filter size={17} />
                   </div>
                   <div>
                     <h4>CRM Hygiene Controls</h4>
-                    <p>Exclude internal domains, skip solo/OOO blocks, and block junk contact creation.</p>
+                    <p>Exclude internal domains and block junk contact creation.</p>
+                  </div>
+                </div>
+                <div className="feature-card">
+                  <div className="feature-icon icon-hygiene">
+                    <CalendarOff size={17} />
+                  </div>
+                  <div>
+                    <h4>Skip OOO &amp; Solo Blocks</h4>
+                    <p>All-day OOO events and meetings with no attendees stay out of your KPIs.</p>
                   </div>
                 </div>
                 <div className="feature-card">
@@ -384,7 +429,7 @@ export default function LandingPage({
             {/* Group 3: Control */}
             <div className="feature-group">
               <div className="group-label group-control">Control</div>
-              <div className="group-cards group-cards-two">
+              <div className="group-cards">
                 <div className="feature-card">
                   <div className="feature-icon icon-control">
                     <Eye size={17} />
@@ -396,11 +441,20 @@ export default function LandingPage({
                 </div>
                 <div className="feature-card">
                   <div className="feature-icon icon-control">
-                    <ShieldCheck size={17} />
+                    <ListChecks size={17} />
                   </div>
                   <div>
-                    <h4>Full Audit Log &amp; Health Alerts</h4>
-                    <p>See exactly why any meeting synced or was skipped, plus instant auth alerts.</p>
+                    <h4>Full Audit Log</h4>
+                    <p>See exactly why every meeting synced, updated, or was skipped.</p>
+                  </div>
+                </div>
+                <div className="feature-card">
+                  <div className="feature-icon icon-control">
+                    <BellRing size={17} />
+                  </div>
+                  <div>
+                    <h4>Health Alerts</h4>
+                    <p>Get flagged the moment a HubSpot or Outlook connection breaks, not weeks later.</p>
                   </div>
                 </div>
               </div>
@@ -441,6 +495,58 @@ export default function LandingPage({
           </div>
         </section>
 
+        {/* Social Proof: the problem, in HubSpot users' own words */}
+        <section className="landing-section social-proof">
+          <div className="section-heading">
+            <h3>The problem, in HubSpot users&apos; own words</h3>
+            <p>
+              Real reviews of HubSpot&apos;s native Outlook Calendar integration. Disconnects and sync failures
+              are the #1 and #3 most common complaints across 1,545 reviews.
+            </p>
+          </div>
+          <div className="quote-grid">
+            {MARKETPLACE_PAIN_QUOTES.map((q) => (
+              <figure key={q.author} className="quote-card">
+                <Quote size={16} className="quote-icon" />
+                <blockquote>&ldquo;{q.quote}&rdquo;</blockquote>
+                <figcaption>
+                  <span className="quote-author">
+                    {q.author} · {"★".repeat(q.rating)}
+                    <span className="quote-stars-muted">{"★".repeat(5 - q.rating)}</span> · {q.year}
+                  </span>
+                  <span className="quote-source">HubSpot App Marketplace review</span>
+                </figcaption>
+                <div className="quote-solved">
+                  <CheckCircle2 size={13} /> SyncPulse: {q.solvedBy}
+                </div>
+              </figure>
+            ))}
+          </div>
+
+          {BETA_TESTIMONIALS.length > 0 ? (
+            <div className="quote-grid" style={{ marginTop: 16 }}>
+              {BETA_TESTIMONIALS.map((t) => (
+                <figure key={t.name} className="quote-card quote-card-beta">
+                  <Quote size={16} className="quote-icon" />
+                  <blockquote>&ldquo;{t.quote}&rdquo;</blockquote>
+                  <figcaption>
+                    <span className="quote-author">{t.name}</span>
+                    <span className="quote-source">{t.role} · SyncPulse beta tester</span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : (
+            <div className="beta-spots-strip">
+              <Users size={15} />
+              <span>
+                <strong>Founding beta: 2 spots left.</strong> Free lifetime access for RevOps teams who share
+                honest feedback.
+              </span>
+            </div>
+          )}
+        </section>
+
         {/* Security & Privacy */}
         <section id="security" className="card security-card">
           <div className="security-header">
@@ -456,23 +562,25 @@ export default function LandingPage({
             <div>
               <CheckCircle2 size={15} color="#15803d" />
               <span>
-                <strong>AES-256-GCM Encryption:</strong> All HubSpot &amp; Microsoft OAuth tokens are
-                encrypted at rest in PostgreSQL.
+                <strong>Your login tokens are encrypted at rest.</strong>{" "}
+                <span className="tech-note">(AES-256-GCM, stored in PostgreSQL)</span>
               </span>
             </div>
             <div>
               <CheckCircle2 size={15} color="#15803d" />
               <span>
-                <strong>Read-Only Outlook Access:</strong> Only requests <code>User.Read</code>,{" "}
-                <code>Calendars.Read</code>, and <code>offline_access</code> — never edits your Outlook
-                calendar.
+                <strong>Read-only access. We never edit your calendar.</strong>{" "}
+                <span className="tech-note">
+                  (Microsoft scopes: <code>User.Read</code>, <code>Calendars.Read</code>,{" "}
+                  <code>offline_access</code>)
+                </span>
               </span>
             </div>
             <div>
               <CheckCircle2 size={15} color="#15803d" />
               <span>
-                <strong>Per-Portal Isolation:</strong> Signed HTTP-only cookies, CSRF-verified OAuth
-                callbacks, and instant 1-click disconnect.
+                <strong>Your data stays separate from other companies, and you can disconnect in 1 click.</strong>{" "}
+                <span className="tech-note">(Per-portal isolation, signed HTTP-only sessions, CSRF-verified OAuth)</span>
               </span>
             </div>
           </div>
