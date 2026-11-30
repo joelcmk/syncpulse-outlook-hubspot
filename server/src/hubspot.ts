@@ -97,13 +97,13 @@ async function refreshHubSpotToken(tenantId: string, conn: HubSpotConnection): P
   });
   if (!resp.ok) {
     const errText = await resp.text();
-    const state = loadTenantState(tenantId);
+    const state = await loadTenantState(tenantId);
     if (state.hubspot) {
       state.hubspot.connected = false;
       state.hubspot.lastError = `Token refresh failed (${resp.status})`;
-      saveTenantState(tenantId, state);
+      await saveTenantState(tenantId, state);
     }
-    addHealthAlert(tenantId, "hubspot", "error", `HubSpot token refresh failed: ${errText}`);
+    await addHealthAlert(tenantId, "hubspot", "error", `HubSpot token refresh failed: ${errText}`);
     throw new Error(`HubSpot token refresh failed: ${errText}`);
   }
 
@@ -113,7 +113,7 @@ async function refreshHubSpotToken(tenantId: string, conn: HubSpotConnection): P
     expires_in: number;
   };
 
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   const updated: HubSpotConnection = {
     ...conn,
     connected: true,
@@ -124,12 +124,12 @@ async function refreshHubSpotToken(tenantId: string, conn: HubSpotConnection): P
     lastError: null,
   };
   state.hubspot = updated;
-  saveTenantState(tenantId, state);
+  await saveTenantState(tenantId, state);
   return updated;
 }
 
 export async function getValidHubSpotToken(tenantId: string): Promise<string> {
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   const conn = state.hubspot;
   if (!conn || !conn.accessToken) {
     throw new Error("HubSpot is not connected.");
@@ -177,12 +177,12 @@ export async function hsFetch<T = any>(
 
     if (resp.status === 401) {
       if (tenantId && !explicitToken) {
-        const state = loadTenantState(tenantId);
+        const state = await loadTenantState(tenantId);
         if (state.hubspot) {
           state.hubspot.connected = false;
           state.hubspot.lastError = "HubSpot token rejected (401 Unauthorized). Reconnect required.";
-          saveTenantState(tenantId, state);
-          addHealthAlert(
+          await saveTenantState(tenantId, state);
+          await addHealthAlert(
             tenantId,
             "hubspot",
             "error",
@@ -218,7 +218,7 @@ export async function verifyAndSaveHubSpotConnection(params: {
     uiDomain?: string;
   }>(null, "/account-info/v3/details", { method: "GET" }, params.accessToken);
 
-  const tenantId = params.existingTenantId || findOrCreateTenantByPortalId(info.portalId);
+  const tenantId = params.existingTenantId || (await findOrCreateTenantByPortalId(info.portalId));
 
   const conn: HubSpotConnection = {
     connected: true,
@@ -234,10 +234,10 @@ export async function verifyAndSaveHubSpotConnection(params: {
     lastError: null,
   };
 
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   state.hubspot = conn;
-  saveTenantState(tenantId, state, info.portalId);
-  resolveAlertsFor(tenantId, "hubspot");
+  await saveTenantState(tenantId, state, info.portalId);
+  await resolveAlertsFor(tenantId, "hubspot");
   return { tenantId, connection: conn };
 }
 

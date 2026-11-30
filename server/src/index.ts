@@ -24,6 +24,7 @@ import {
 import {
   getSchedulerStatus,
   reconfigureScheduler,
+  runCronSyncAllTenants,
   startAllSchedulers,
   stopAllSchedulers,
 } from "./scheduler";
@@ -41,11 +42,12 @@ import { getExternalAttendeeEmails, runCalendarSync } from "./syncEngine";
 const app = express();
 const PORT = Number(process.env.PORT || 4555);
 const IS_PROD = process.env.NODE_ENV === "production";
+const IS_VERCEL = Boolean(process.env.VERCEL);
 const APP_URL = process.env.APP_URL || (IS_PROD ? "" : "http://localhost:5175");
 const SESSION_COOKIE = "sp_session";
 const LOGGED_OUT_COOKIE = "sp_logged_out";
 
-if (IS_PROD) {
+if (IS_PROD || IS_VERCEL) {
   app.set("trust proxy", 1);
 }
 
@@ -81,7 +83,7 @@ function setSessionCookie(res: Response, tenantId: string): void {
     "HttpOnly",
     "SameSite=Lax",
     `Max-Age=${maxAge}`,
-    ...(IS_PROD ? ["Secure"] : []),
+    ...(IS_PROD || IS_VERCEL ? ["Secure"] : []),
   ];
   res.append("Set-Cookie", flags.join("; "));
   res.append("Set-Cookie", `${LOGGED_OUT_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
@@ -92,14 +94,13 @@ function clearSessionCookie(res: Response): void {
   res.append("Set-Cookie", `${LOGGED_OUT_COOKIE}=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`);
 }
 
-function resolveTenantId(req: Request): string | null {
+async function resolveTenantId(req: Request): Promise<string | null> {
   const cookies = parseCookies(req);
   const verified = verifySessionToken(cookies[SESSION_COOKIE]);
-  if (verified && tenantExists(verified.tenantId)) {
+  if (verified && (await tenantExists(verified.tenantId))) {
     return verified.tenantId;
   }
-  // In local dev, auto-attach to the existing local tenant unless the user explicitly clicked Sign Out
-  if (!IS_PROD && !cookies[LOGGED_OUT_COOKIE]) {
+  if (!IS_PROD && !IS_VERCEL && !cookies[LOGGED_OUT_COOKIE]) {
     return getFirstTenantId();
   }
   return null;
@@ -109,35 +110,39 @@ interface TenantRequest extends Request {
   tenantId?: string;
 }
 
-function requireTenant(req: TenantRequest, res: Response, next: NextFunction): void {
-  const tenantId = resolveTenantId(req);
-  if (!tenantId) {
-    res.status(401).json({
-      authenticated: false,
-      error: "Not signed in. Connect your HubSpot account to continue.",
-      oauthConfigured: {
-        hubspot: Boolean(process.env.HUBSPOT_CLIENT_ID && process.env.HUBSPOT_CLIENT_SECRET),
-        microsoft: Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET),
-      },
-      isProduction: IS_PROD,
-    });
-    return;
+async function requireTenant(req: TenantRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const tenantId = await resolveTenantId(req);
+    if (!tenantId) {
+      res.status(401).json({
+        authenticated: false,
+        error: "Not signed in. Connect your HubSpot account to continue.",
+        oauthConfigured: {
+          hubspot: Boolean(process.env.HUBSPOT_CLIENT_ID && process.env.HUBSPOT_CLIENT_SECRET),
+          microsoft: Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET),
+        },
+        isProduction: IS_PROD || IS_VERCEL,
+      });
+      return;
+    }
+    req.tenantId = tenantId;
+    next();
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
   }
-  req.tenantId = tenantId;
-  next();
 }
 
-function buildPublicState(tenantId: string) {
-  return {
-    ...getPublicState(tenantId),
-    autoSync: getSchedulerStatus(tenantId),
-  };
+async function buildPublicState(tenantId: string) {
+  const [pub, autoSync] = await Promise.all([
+    getPublicState(tenantId),
+    getSchedulerStatus(tenantId),
+  ]);
+  return { ...pub, autoSync };
 }
 
-// Auto-bootstrap HubSpot Private App token from .env in local dev if present
 async function bootstrapFromEnv() {
   const envToken = process.env.HUBSPOT_ACCESS_TOKEN?.trim();
-  if (envToken && !getFirstTenantId()) {
+  if (envToken && !(await getFirstTenantId())) {
     try {
       const { tenantId } = await verifyAndSaveHubSpotConnection({
         mode: "private_app",
@@ -150,15 +155,39 @@ async function bootstrapFromEnv() {
   }
 }
 
-// ---------------- Health & Legal Routes ----------------
-app.get("/api/health", (_req, res) => {
-  const db = getDatabaseHealth();
-  res.json({
-    ok: db.ok,
-    tenants: db.tenantCount,
-    environment: IS_PROD ? "production" : "development",
-    timestamp: new Date().toISOString(),
-  });
+// ---------------- Health, Cron & Legal Routes ----------------
+app.get("/api/health", async (_req, res) => {
+  try {
+    const db = await getDatabaseHealth();
+    res.json({
+      ok: db.ok,
+      backend: db.backend,
+      tenants: db.tenantCount,
+      environment: IS_PROD ? "production" : "development",
+      serverless: IS_VERCEL,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Vercel Cron / External Cron Endpoint
+app.get("/api/cron/sync", async (req, res) => {
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  if (cronSecret) {
+    const authHeader = req.headers.authorization || "";
+    if (authHeader !== `Bearer ${cronSecret}`) {
+      return res.status(401).json({ error: "Unauthorized cron invocation." });
+    }
+  }
+  try {
+    const force = req.query.force === "1" || req.query.force === "true";
+    const results = await runCronSyncAllTenants(force);
+    res.json({ ok: true, timestamp: new Date().toISOString(), results });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.get("/privacy", (_req, res) => {
@@ -190,8 +219,12 @@ app.get("/terms", (_req, res) => {
 });
 
 // ---------------- Session & Status ----------------
-app.get("/api/status", requireTenant, (req: TenantRequest, res) => {
-  res.json(buildPublicState(req.tenantId!));
+app.get("/api/status", requireTenant, async (req: TenantRequest, res) => {
+  try {
+    res.json(await buildPublicState(req.tenantId!));
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.post("/api/auth/logout", (_req, res) => {
@@ -200,10 +233,9 @@ app.post("/api/auth/logout", (_req, res) => {
 });
 
 // ---------------- HubSpot Auth Routes ----------------
-// Private App token login (allowed in local dev; disabled in production Marketplace mode unless explicitly allowed)
 app.post("/api/auth/hubspot/token", async (req: TenantRequest, res) => {
   try {
-    if (IS_PROD && process.env.ALLOW_PRIVATE_APP_AUTH !== "true") {
+    if ((IS_PROD || IS_VERCEL) && process.env.ALLOW_PRIVATE_APP_AUTH !== "true") {
       return res.status(403).json({
         error: "Private App token auth is disabled in production. Please sign in with HubSpot OAuth.",
       });
@@ -212,23 +244,23 @@ app.post("/api/auth/hubspot/token", async (req: TenantRequest, res) => {
     if (!token) {
       return res.status(400).json({ error: "Please provide a HubSpot Private App access token." });
     }
-    const existingTenantId = resolveTenantId(req) || undefined;
+    const existingTenantId = (await resolveTenantId(req)) || undefined;
     const { tenantId } = await verifyAndSaveHubSpotConnection({
       mode: "private_app",
       accessToken: token,
       existingTenantId,
     });
     setSessionCookie(res, tenantId);
-    reconfigureScheduler(tenantId);
-    res.json(buildPublicState(tenantId));
+    await reconfigureScheduler(tenantId);
+    res.json(await buildPublicState(tenantId));
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
 });
 
-app.get("/api/auth/hubspot/start", (req, res) => {
+app.get("/api/auth/hubspot/start", async (req, res) => {
   try {
-    const existingTenantId = resolveTenantId(req) || undefined;
+    const existingTenantId = (await resolveTenantId(req)) || undefined;
     const stateToken = signOAuthState({ provider: "hubspot", tenantId: existingTenantId });
     res.redirect(getHubSpotAuthUrl(stateToken));
   } catch (err: any) {
@@ -243,11 +275,13 @@ app.get("/api/auth/hubspot/callback", async (req, res) => {
     const stateParam = String(req.query.state || "");
     if (!code) return res.status(400).send("Missing OAuth code");
     if (stateParam && !verifyOAuthState(stateParam, "hubspot")) {
-      return res.redirect(`${redirectBase}?error=${encodeURIComponent("Invalid or expired OAuth state. Please try again.")}`);
+      return res.redirect(
+        `${redirectBase}?error=${encodeURIComponent("Invalid or expired OAuth state. Please try again.")}`
+      );
     }
     const { tenantId } = await exchangeHubSpotCode(code);
     setSessionCookie(res, tenantId);
-    reconfigureScheduler(tenantId);
+    await reconfigureScheduler(tenantId);
     res.redirect(`${redirectBase}?connected=hubspot`);
   } catch (err: any) {
     res.redirect(`${redirectBase}?error=${encodeURIComponent(err.message)}`);
@@ -257,7 +291,7 @@ app.get("/api/auth/hubspot/callback", async (req, res) => {
 app.post("/api/auth/hubspot/verify", requireTenant, async (req: TenantRequest, res) => {
   const tenantId = req.tenantId!;
   try {
-    const state = loadTenantState(tenantId);
+    const state = await loadTenantState(tenantId);
     if (!state.hubspot?.accessToken) {
       return res.status(400).json({ error: "HubSpot is not connected." });
     }
@@ -265,22 +299,22 @@ app.post("/api/auth/hubspot/verify", requireTenant, async (req: TenantRequest, r
     state.hubspot.connected = true;
     state.hubspot.lastCheckedAt = new Date().toISOString();
     state.hubspot.lastError = null;
-    saveTenantState(tenantId, state);
-    resolveAlertsFor(tenantId, "hubspot");
-    reconfigureScheduler(tenantId);
-    res.json(buildPublicState(tenantId));
+    await saveTenantState(tenantId, state);
+    await resolveAlertsFor(tenantId, "hubspot");
+    await reconfigureScheduler(tenantId);
+    res.json(await buildPublicState(tenantId));
   } catch (err: any) {
-    res.status(400).json({ error: err.message, state: buildPublicState(tenantId) });
+    res.status(400).json({ error: err.message, state: await buildPublicState(tenantId) });
   }
 });
 
-app.post("/api/auth/hubspot/disconnect", requireTenant, (req: TenantRequest, res) => {
+app.post("/api/auth/hubspot/disconnect", requireTenant, async (req: TenantRequest, res) => {
   const tenantId = req.tenantId!;
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   state.hubspot = null;
-  saveTenantState(tenantId, state);
-  reconfigureScheduler(tenantId);
-  res.json(buildPublicState(tenantId));
+  await saveTenantState(tenantId, state);
+  await reconfigureScheduler(tenantId);
+  res.json(await buildPublicState(tenantId));
 });
 
 // ---------------- Microsoft Outlook Auth Routes ----------------
@@ -301,40 +335,42 @@ app.get("/api/auth/microsoft/callback", async (req, res) => {
     if (!code) return res.status(400).send("Missing OAuth code");
 
     const verifiedState = verifyOAuthState(stateParam, "microsoft");
-    const tenantId = verifiedState?.tenantId || resolveTenantId(req);
+    const tenantId = verifiedState?.tenantId || (await resolveTenantId(req));
     if (!tenantId) {
-      return res.redirect(`${redirectBase}?error=${encodeURIComponent("Session expired. Please sign in with HubSpot first.")}`);
+      return res.redirect(
+        `${redirectBase}?error=${encodeURIComponent("Session expired. Please sign in with HubSpot first.")}`
+      );
     }
 
     await exchangeMicrosoftCode(tenantId, code);
     setSessionCookie(res, tenantId);
-    reconfigureScheduler(tenantId);
+    await reconfigureScheduler(tenantId);
     res.redirect(`${redirectBase}?connected=microsoft`);
   } catch (err: any) {
     res.redirect(`${redirectBase}?error=${encodeURIComponent(err.message)}`);
   }
 });
 
-app.post("/api/auth/microsoft/demo", requireTenant, (req: TenantRequest, res) => {
+app.post("/api/auth/microsoft/demo", requireTenant, async (req: TenantRequest, res) => {
   const tenantId = req.tenantId!;
-  enableDemoOutlookConnection(tenantId);
-  reconfigureScheduler(tenantId);
-  res.json(buildPublicState(tenantId));
+  await enableDemoOutlookConnection(tenantId);
+  await reconfigureScheduler(tenantId);
+  res.json(await buildPublicState(tenantId));
 });
 
-app.post("/api/auth/microsoft/disconnect", requireTenant, (req: TenantRequest, res) => {
+app.post("/api/auth/microsoft/disconnect", requireTenant, async (req: TenantRequest, res) => {
   const tenantId = req.tenantId!;
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   state.microsoft = null;
-  saveTenantState(tenantId, state);
-  reconfigureScheduler(tenantId);
-  res.json(buildPublicState(tenantId));
+  await saveTenantState(tenantId, state);
+  await reconfigureScheduler(tenantId);
+  res.json(await buildPublicState(tenantId));
 });
 
 // ---------------- Sync Rules & Execution ----------------
-app.put("/api/rules", requireTenant, (req: TenantRequest, res) => {
+app.put("/api/rules", requireTenant, async (req: TenantRequest, res) => {
   const tenantId = req.tenantId!;
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   const incoming = req.body || {};
   state.rules = {
     ...state.rules,
@@ -387,9 +423,9 @@ app.put("/api/rules", requireTenant, (req: TenantRequest, res) => {
         ? incoming.mapMeetingOwner
         : state.rules.mapMeetingOwner,
   };
-  saveTenantState(tenantId, state);
-  reconfigureScheduler(tenantId);
-  res.json(buildPublicState(tenantId));
+  await saveTenantState(tenantId, state);
+  await reconfigureScheduler(tenantId);
+  res.json(await buildPublicState(tenantId));
 });
 
 app.post("/api/sync/run", requireTenant, async (req: TenantRequest, res) => {
@@ -397,25 +433,25 @@ app.post("/api/sync/run", requireTenant, async (req: TenantRequest, res) => {
   try {
     const dryRun = Boolean(req.body?.dryRun);
     const summary = await runCalendarSync(tenantId, { dryRun });
-    res.json({ summary, state: buildPublicState(tenantId) });
+    res.json({ summary, state: await buildPublicState(tenantId) });
   } catch (err: any) {
-    res.status(400).json({ error: err.message, state: buildPublicState(tenantId) });
+    res.status(400).json({ error: err.message, state: await buildPublicState(tenantId) });
   }
 });
 
-app.post("/api/sync/clear-log", requireTenant, (req: TenantRequest, res) => {
+app.post("/api/sync/clear-log", requireTenant, async (req: TenantRequest, res) => {
   const tenantId = req.tenantId!;
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   state.auditLog = [];
-  saveTenantState(tenantId, state);
-  res.json(buildPublicState(tenantId));
+  await saveTenantState(tenantId, state);
+  res.json(await buildPublicState(tenantId));
 });
 
 // ---------------- Calendar View Endpoint ----------------
 app.get("/api/calendar/events", requireTenant, async (req: TenantRequest, res) => {
   const tenantId = req.tenantId!;
   try {
-    const state = loadTenantState(tenantId);
+    const state = await loadTenantState(tenantId);
     if (!state.microsoft?.connected) {
       return res.json({ connected: false, events: [], calendars: [] });
     }
@@ -488,28 +524,32 @@ app.get("/api/calendar/events", requireTenant, async (req: TenantRequest, res) =
   }
 });
 
-// ---------------- Production Static Frontend Serving ----------------
-const clientDistDir = path.resolve(process.cwd(), "client/dist");
-if (fs.existsSync(clientDistDir)) {
-  app.use(express.static(clientDistDir));
-  app.get("*", (req, res, next) => {
-    if (req.path.startsWith("/api/") || req.path === "/privacy" || req.path === "/terms") {
-      return next();
-    }
-    res.sendFile(path.join(clientDistDir, "index.html"));
+// ---------------- Production Static Frontend Serving (non-Vercel hosts) ----------------
+if (!IS_VERCEL) {
+  const clientDistDir = path.resolve(process.cwd(), "client/dist");
+  if (fs.existsSync(clientDistDir)) {
+    app.use(express.static(clientDistDir));
+    app.get("*", (req, res, next) => {
+      if (req.path.startsWith("/api/") || req.path === "/privacy" || req.path === "/terms") {
+        return next();
+      }
+      res.sendFile(path.join(clientDistDir, "index.html"));
+    });
+  }
+
+  const server = app.listen(PORT, async () => {
+    await bootstrapFromEnv();
+    await startAllSchedulers();
+    console.log(`SyncPulse API running on http://localhost:${PORT} (${IS_PROD ? "production" : "development"})`);
   });
+
+  function shutdown() {
+    stopAllSchedulers();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 500).unref();
+  }
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 }
 
-const server = app.listen(PORT, async () => {
-  await bootstrapFromEnv();
-  startAllSchedulers();
-  console.log(`SyncPulse API running on http://localhost:${PORT} (${IS_PROD ? "production" : "development"})`);
-});
-
-function shutdown() {
-  stopAllSchedulers();
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 500).unref();
-}
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
+export default app;

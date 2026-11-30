@@ -69,7 +69,7 @@ async function executeCalendarSync(
   options: { dryRun?: boolean } = {}
 ): Promise<SyncRunSummary> {
   const dryRun = Boolean(options.dryRun);
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   const { rules } = state;
 
   if (!state.microsoft?.connected) {
@@ -522,8 +522,8 @@ async function executeCalendarSync(
   if (!dryRun) {
     state.lastSyncAt = new Date().toISOString();
   }
-  saveTenantState(tenantId, state);
-  appendAuditEntries(tenantId, entries);
+  await saveTenantState(tenantId, state);
+  await appendAuditEntries(tenantId, entries);
 
   return {
     dryRun,

@@ -8,6 +8,7 @@ export interface AutoSyncStatus {
   nextRunAt: string | null;
   lastRunAt: string | null;
   lastError: string | null;
+  mode: "timer" | "cron";
 }
 
 interface TenantSchedule {
@@ -17,6 +18,7 @@ interface TenantSchedule {
   lastError: string | null;
 }
 
+const IS_SERVERLESS = Boolean(process.env.VERCEL);
 const schedules = new Map<string, TenantSchedule>();
 
 function getOrCreateSchedule(tenantId: string): TenantSchedule {
@@ -44,29 +46,33 @@ export function stopAllSchedulers(): void {
   }
 }
 
-export function startAllSchedulers(): void {
-  for (const tenantId of listTenantIds()) {
-    reconfigureScheduler(tenantId);
+export async function startAllSchedulers(): Promise<void> {
+  if (IS_SERVERLESS) return;
+  const tenantIds = await listTenantIds();
+  for (const tenantId of tenantIds) {
+    await reconfigureScheduler(tenantId);
   }
 }
 
-export function getSchedulerStatus(tenantId: string): AutoSyncStatus {
-  const state = loadTenantState(tenantId);
+export async function getSchedulerStatus(tenantId: string): Promise<AutoSyncStatus> {
+  const state = await loadTenantState(tenantId);
   const sched = schedules.get(tenantId);
   return {
     enabled: Boolean(state.rules.autoSyncEnabled),
     intervalMinutes: state.rules.autoSyncIntervalMinutes || 5,
     running: isSyncRunning(tenantId),
     nextRunAt: sched?.nextRunAt || null,
-    lastRunAt: sched?.lastRunAt || null,
+    lastRunAt: sched?.lastRunAt || state.lastSyncAt || null,
     lastError: sched?.lastError || null,
+    mode: IS_SERVERLESS ? "cron" : "timer",
   };
 }
 
-export function reconfigureScheduler(tenantId: string): void {
+export async function reconfigureScheduler(tenantId: string): Promise<void> {
   clearTenantTimer(tenantId);
+  if (IS_SERVERLESS) return;
 
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   const enabled = Boolean(state.rules.autoSyncEnabled);
   const intervalMinutes = Math.max(1, Math.min(1440, Number(state.rules.autoSyncIntervalMinutes) || 5));
 
@@ -81,7 +87,7 @@ export function reconfigureScheduler(tenantId: string): void {
     sched.timer = null;
     sched.nextRunAt = null;
 
-    const current = loadTenantState(tenantId);
+    const current = await loadTenantState(tenantId);
     if (!current.rules.autoSyncEnabled || !current.hubspot?.connected || !current.microsoft?.connected) {
       return;
     }
@@ -102,6 +108,49 @@ export function reconfigureScheduler(tenantId: string): void {
       }
     }
 
-    reconfigureScheduler(tenantId);
+    await reconfigureScheduler(tenantId);
   }, delayMs);
+}
+
+/**
+ * Serverless Cron Runner (called by Vercel Cron or external cron on GET /api/cron/sync).
+ * Syncs every connected tenant with autoSyncEnabled whose interval has elapsed.
+ */
+export async function runCronSyncAllTenants(force = false): Promise<
+  Array<{ tenantId: string; status: "synced" | "skipped" | "error"; detail: string }>
+> {
+  const tenantIds = await listTenantIds();
+  const results: Array<{ tenantId: string; status: "synced" | "skipped" | "error"; detail: string }> = [];
+
+  for (const tenantId of tenantIds) {
+    try {
+      const state = await loadTenantState(tenantId);
+      if (!state.rules.autoSyncEnabled) {
+        results.push({ tenantId, status: "skipped", detail: "autoSyncEnabled is false" });
+        continue;
+      }
+      if (!state.hubspot?.connected || !state.microsoft?.connected) {
+        results.push({ tenantId, status: "skipped", detail: "HubSpot or Microsoft not connected" });
+        continue;
+      }
+      if (!force && state.lastSyncAt) {
+        const intervalMs = Math.max(1, state.rules.autoSyncIntervalMinutes || 5) * 60 * 1000;
+        const elapsedMs = Date.now() - Date.parse(state.lastSyncAt);
+        if (elapsedMs < intervalMs - 15_000) {
+          results.push({ tenantId, status: "skipped", detail: "Interval not elapsed yet" });
+          continue;
+        }
+      }
+      const summary = await runCalendarSync(tenantId, { dryRun: false });
+      results.push({
+        tenantId,
+        status: "synced",
+        detail: `scanned=${summary.totalScanned}, created=${summary.created}, updated=${summary.updated}, cancelled=${summary.cancelled}, errors=${summary.errors}`,
+      });
+    } catch (err: any) {
+      results.push({ tenantId, status: "error", detail: err?.message || "Sync failed" });
+    }
+  }
+
+  return results;
 }

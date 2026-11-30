@@ -97,14 +97,14 @@ export async function exchangeMicrosoftCode(tenantId: string, code: string): Pro
     lastError: null,
   };
 
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   state.microsoft = conn;
   const defaultCal = calendars.find((c) => c.isDefaultCalendar) || calendars[0];
   if (defaultCal) {
     state.rules.selectedCalendarIds = [defaultCal.id];
   }
-  saveTenantState(tenantId, state);
-  resolveAlertsFor(tenantId, "microsoft");
+  await saveTenantState(tenantId, state);
+  await resolveAlertsFor(tenantId, "microsoft");
   return conn;
 }
 
@@ -135,13 +135,13 @@ async function refreshMicrosoftToken(
   );
   if (!resp.ok) {
     const errText = await resp.text();
-    const state = loadTenantState(tenantId);
+    const state = await loadTenantState(tenantId);
     if (state.microsoft) {
       state.microsoft.connected = false;
       state.microsoft.lastError = `Microsoft token refresh failed (${resp.status})`;
-      saveTenantState(tenantId, state);
+      await saveTenantState(tenantId, state);
     }
-    addHealthAlert(tenantId, "microsoft", "error", `Microsoft 365 token expired or revoked: ${errText}`);
+    await addHealthAlert(tenantId, "microsoft", "error", `Microsoft 365 token expired or revoked: ${errText}`);
     throw new Error(`Microsoft token refresh failed: ${errText}`);
   }
 
@@ -151,7 +151,7 @@ async function refreshMicrosoftToken(
     expires_in: number;
   };
 
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   const updated: MicrosoftConnection = {
     ...conn,
     connected: true,
@@ -162,7 +162,7 @@ async function refreshMicrosoftToken(
     lastError: null,
   };
   state.microsoft = updated;
-  saveTenantState(tenantId, state);
+  await saveTenantState(tenantId, state);
   return updated;
 }
 
@@ -173,7 +173,7 @@ async function graphFetch<T = any>(
 ): Promise<T> {
   let token = explicitToken;
   if (!token) {
-    const state = loadTenantState(tenantId);
+    const state = await loadTenantState(tenantId);
     const conn = state.microsoft;
     if (!conn || conn.mode !== "oauth" || !conn.accessToken) {
       throw new Error("Microsoft 365 OAuth is not connected.");
@@ -194,12 +194,12 @@ async function graphFetch<T = any>(
   });
 
   if (resp.status === 401) {
-    const state = loadTenantState(tenantId);
+    const state = await loadTenantState(tenantId);
     if (state.microsoft && !explicitToken) {
       state.microsoft.connected = false;
       state.microsoft.lastError = "Microsoft Graph 401 Unauthorized — reconnect needed.";
-      saveTenantState(tenantId, state);
-      addHealthAlert(
+      await saveTenantState(tenantId, state);
+      await addHealthAlert(
         tenantId,
         "microsoft",
         "error",
@@ -216,7 +216,7 @@ async function graphFetch<T = any>(
   return (await resp.json()) as T;
 }
 
-export function enableDemoOutlookConnection(tenantId: string): MicrosoftConnection {
+export async function enableDemoOutlookConnection(tenantId: string): Promise<MicrosoftConnection> {
   const demoCalendars: OutlookCalendarInfo[] = [
     {
       id: "primary",
@@ -242,11 +242,11 @@ export function enableDemoOutlookConnection(tenantId: string): MicrosoftConnecti
     lastCheckedAt: new Date().toISOString(),
     lastError: null,
   };
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   state.microsoft = conn;
   state.rules.selectedCalendarIds = ["primary", "shared-sales"];
-  saveTenantState(tenantId, state);
-  resolveAlertsFor(tenantId, "microsoft");
+  await saveTenantState(tenantId, state);
+  await resolveAlertsFor(tenantId, "microsoft");
   return conn;
 }
 
@@ -407,7 +407,7 @@ export async function fetchOutlookEvents(
   lookbackDays: number,
   lookaheadDays: number
 ): Promise<OutlookEvent[]> {
-  const state = loadTenantState(tenantId);
+  const state = await loadTenantState(tenantId);
   const conn = state.microsoft;
   if (!conn || !conn.connected) {
     throw new Error("Microsoft Outlook is not connected.");
