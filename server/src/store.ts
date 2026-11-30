@@ -102,11 +102,37 @@ async function ensurePgSchema(): Promise<void> {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS beta_signups (
+          email TEXT PRIMARY KEY,
+          source TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
       `
       )
       .then(() => undefined);
   }
   await pgSchemaReady;
+}
+
+/** Store a beta-access email signup (idempotent per email). */
+export async function addBetaSignup(email: string, source: string): Promise<void> {
+  if (getPostgresUrl()) {
+    await ensurePgSchema();
+    await getPgPool().query(
+      "INSERT INTO beta_signups (email, source) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING",
+      [email, source]
+    );
+    return;
+  }
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  const file = path.join(DATA_DIR, "beta-signups.json");
+  const list: Array<{ email: string; source: string; createdAt: string }> = fs.existsSync(file)
+    ? JSON.parse(fs.readFileSync(file, "utf-8"))
+    : [];
+  if (!list.some((s) => s.email === email)) {
+    list.push({ email, source, createdAt: new Date().toISOString() });
+    fs.writeFileSync(file, JSON.stringify(list, null, 2), "utf-8");
+  }
 }
 
 function rowToState(row: {

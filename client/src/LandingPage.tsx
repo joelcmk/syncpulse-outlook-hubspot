@@ -1,20 +1,18 @@
 import React, { useState } from "react";
 import {
-  Activity,
   ArrowRight,
   BellRing,
   Building2,
   Calendar,
   CalendarOff,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Eye,
   Filter,
   KeyRound,
   Link2,
   ListChecks,
   Lock,
+  Mail,
   Quote,
   RefreshCw,
   Search,
@@ -54,7 +52,7 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     badgeLabel: "Created",
     badgeClass: "badge-green",
     title: "Enterprise Demo — Acme Corp",
-    detail: "Linked sarah@acme.com • 1 company, 1 open deal • owner: Alex Rivera",
+    detail: "Linked sarah@acme.com · 1 company, 1 open deal · owner: Alex Rivera",
     calendar: "Shared Sales Calendar",
     timeAgo: "2m ago",
   },
@@ -64,8 +62,8 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     badgeLabel: "Cancelled",
     badgeClass: "badge-amber",
     title: "Weekly Onboarding Check-in",
-    detail: "Deleted in Outlook — synced cancellation to HubSpot meeting #432181",
-    beforeAfter: { before: "SCHEDULED", after: "CANCELED" },
+    detail: "Deleted in Outlook · synced cancellation to HubSpot meeting #432181",
+    beforeAfter: { before: "Scheduled", after: "Canceled" },
     calendar: "Recurring Series",
     timeAgo: "14m ago",
   },
@@ -79,24 +77,8 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     calendar: "Primary Calendar",
     timeAgo: "38m ago",
   },
-  {
-    id: "4",
-    status: "created",
-    badgeLabel: "Created",
-    badgeClass: "badge-green",
-    title: "Q1 Renewal Review — Northstar",
-    detail: "Linked mvance@northstar.io • 1 company, 2 open deals • owner: Alex Rivera",
-    calendar: "Primary Calendar",
-    timeAgo: "1h ago",
-  },
 ];
 
-/**
- * Real, publicly posted reviews of HubSpot's native Outlook Calendar integration
- * (HubSpot App Marketplace, office365-calendar listing). Source: office365-calendar-reviews.xlsx.
- * These describe the PROBLEM SyncPulse solves — they are not SyncPulse testimonials.
- * Add real SyncPulse beta-tester quotes to BETA_TESTIMONIALS once you have written permission.
- */
 const MARKETPLACE_PAIN_QUOTES = [
   {
     quote: "It always disconnects and never lets you know it's not connected.",
@@ -113,7 +95,8 @@ const MARKETPLACE_PAIN_QUOTES = [
     solvedBy: "Audit log explains every skip",
   },
   {
-    quote: "Having to re-login every single day is annoying. Generating \"leads\" that are just internal emails is frustrating.",
+    quote:
+      'Having to re-login every single day is annoying. Generating "leads" that are just internal emails is frustrating.',
     author: "Totten, M.",
     rating: 2,
     year: 2025,
@@ -121,7 +104,24 @@ const MARKETPLACE_PAIN_QUOTES = [
   },
 ];
 
-const BETA_TESTIMONIALS: Array<{ quote: string; name: string; role: string }> = [];
+const FAQ_ITEMS = [
+  {
+    q: "Why does HubSpot show an 'unverified app' prompt?",
+    a: "HubSpot displays that confirmation screen (asking you to type 'I accept the risk') for every new OAuth app until it completes Marketplace review. You can safely test SyncPulse on a free HubSpot CRM portal or developer sandbox first.",
+  },
+  {
+    q: "Does SyncPulse ever modify or delete my Outlook calendar?",
+    a: "No. SyncPulse only requests read-only calendar access from Microsoft. Your Outlook events are never edited or deleted.",
+  },
+  {
+    q: "Will this create junk contacts in HubSpot?",
+    a: "Only if you turn Auto-Create Contacts on. By default it's off, internal domains are excluded, and solo/all-day OOO blocks are skipped.",
+  },
+  {
+    q: "How do I disconnect or remove my data?",
+    a: "Click Disconnect on either HubSpot or Microsoft inside the dashboard at any time. Your stored tokens are immediately removed and background syncing stops.",
+  },
+];
 
 export default function LandingPage({
   oauthConfigured,
@@ -136,6 +136,9 @@ export default function LandingPage({
   const [betaOpen, setBetaOpen] = useState(false);
   const [previewFilter, setPreviewFilter] = useState<PreviewFilter>("all");
   const [previewSearch, setPreviewSearch] = useState("");
+  const [betaEmail, setBetaEmail] = useState("");
+  const [betaState, setBetaState] = useState<"idle" | "submitting" | "done" | "error">("idle");
+  const [betaMessage, setBetaMessage] = useState("");
 
   const filteredPreview = PREVIEW_ITEMS.filter((item) => {
     if (previewFilter !== "all" && item.status !== previewFilter) return false;
@@ -150,34 +153,36 @@ export default function LandingPage({
     return true;
   });
 
-  const renderCtaButtons = (size: "lg" | "md" = "lg") => (
-    <div className="hero-cta-row">
-      {oauthConfigured.hubspot ? (
-        <a
-          className={`btn btn-primary ${size === "lg" ? "btn-lg" : ""}`}
-          href="/api/auth/hubspot/start"
-        >
-          <Link2 size={15} /> Connect HubSpot Free
-        </a>
-      ) : (
-        <button className={`btn btn-primary ${size === "lg" ? "btn-lg" : ""}`} disabled>
-          <Link2 size={15} /> HubSpot OAuth (Configure .env)
-        </button>
-      )}
-      <a className={`btn ${size === "lg" ? "btn-lg" : ""}`} href="#sample-preview">
-        <Eye size={15} /> See a sample sync
-      </a>
-    </div>
-  );
+  async function handleBetaSignup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!betaEmail.trim()) return;
+    setBetaState("submitting");
+    setBetaMessage("");
+    try {
+      const resp = await fetch("/api/beta-signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: betaEmail.trim(), source: "landing-mid" }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Could not submit email.");
+      setBetaState("done");
+      setBetaEmail("");
+      setBetaMessage("You're on the beta list — we'll send your sandbox setup guide shortly.");
+    } catch (err: any) {
+      setBetaState("error");
+      setBetaMessage(err.message || "Please enter a valid work email.");
+    }
+  }
 
   return (
     <div className="landing-page">
-      {/* Sticky Header */}
+      {/* Sticky Header (CTA #1) */}
       <header className="landing-sticky-header">
         <div className="landing-sticky-inner">
           <a href="#top" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
             <div className="brand-icon">
-              <Calendar size={19} />
+              <Calendar size={18} />
             </div>
             <div>
               <h1>SyncPulse</h1>
@@ -187,7 +192,9 @@ export default function LandingPage({
           <nav className="landing-nav-links">
             <a href="#features">Features</a>
             <a href="#how-it-works">How It Works</a>
+            <a href="#pricing">Pricing</a>
             <a href="#security">Security</a>
+            <a href="#faq">FAQ</a>
             {oauthConfigured.hubspot && (
               <a className="btn btn-primary btn-sm" href="/api/auth/hubspot/start">
                 <Link2 size={13} /> Connect HubSpot
@@ -207,11 +214,9 @@ export default function LandingPage({
           </div>
         )}
 
-        {/* Hero Section */}
+        {/* Hero Section (CTA #2) */}
         <section className="landing-hero">
-          <div className="hero-pill">
-            <Activity size={13} /> Early Beta • Free for Beta Testers
-          </div>
+          <div className="hero-pill">Early Beta · Free during beta</div>
           <h2 className="hero-title">
             Outlook to HubSpot sync that stays connected,{" "}
             <span className="hero-accent">with no add-in.</span>
@@ -224,58 +229,50 @@ export default function LandingPage({
           <div className="hero-cta-row">
             {oauthConfigured.hubspot ? (
               <a className="btn btn-primary btn-lg" href="/api/auth/hubspot/start">
-                <Link2 size={16} /> Connect HubSpot Free
+                <Link2 size={15} /> Connect HubSpot Free
               </a>
             ) : (
               <button className="btn btn-primary btn-lg" disabled>
-                <Link2 size={16} /> HubSpot OAuth (Configure .env)
+                <Link2 size={15} /> HubSpot OAuth (Configure .env)
               </button>
             )}
             <a className="btn btn-lg" href="#sample-preview">
-              <Eye size={16} /> See a sample sync
+              <Eye size={15} /> See a sample sync
             </a>
           </div>
 
           <p className="hero-trust-line">
-            Built from the top gaps across 1,500+ HubSpot App Marketplace reviews.
+            Built from the top gaps across 1,545 HubSpot App Marketplace reviews.
           </p>
 
-          {/* Compact 1-line Collapsible Beta Reassurance */}
+          {/* Compact 1-line inline beta reassurance */}
           <div className="beta-compact">
-            <div className="beta-compact-row">
-              <span>
-                <strong>Beta:</strong> HubSpot will show an unverified app prompt. Test free on a sandbox
-                portal.
-              </span>
+            <span>
+              <strong>Beta:</strong> HubSpot will show an unverified app prompt. Test free on a sandbox
+              portal.{" "}
               <button
                 type="button"
-                className="beta-toggle-btn"
+                className="beta-inline-link"
                 onClick={() => setBetaOpen((v) => !v)}
                 aria-expanded={betaOpen}
               >
-                {betaOpen ? (
-                  <>
-                    Hide FAQ <ChevronUp size={13} />
-                  </>
-                ) : (
-                  <>
-                    Why? <ChevronDown size={13} />
-                  </>
-                )}
+                {betaOpen ? "Hide" : "Why?"}
               </button>
-            </div>
+            </span>
             {betaOpen && (
-              <div className="beta-compact-body">
-                HubSpot displays its standard unverified-app screen for every new OAuth app until it reaches
-                3 active installs and completes Marketplace review. SyncPulse requests read-only Outlook
-                access (<code>Calendars.Read</code>), encrypts all tokens with AES-256-GCM, and lets you
-                preview every change with Dry Run before syncing.
-              </div>
+              <p className="beta-compact-body">
+                During beta, HubSpot asks you to type &ldquo;I accept the risk&rdquo; on OAuth until
+                Marketplace verification completes — testing on a free HubSpot CRM portal or sandbox is
+                completely safe.{" "}
+                <a href="#faq" className="beta-inline-link">
+                  Read FAQ
+                </a>
+              </p>
             )}
           </div>
         </section>
 
-        {/* Interactive Sample Sync Preview */}
+        {/* Compact 3-row Interactive Sample Sync Preview */}
         <section id="sample-preview" className="preview-frame">
           <div className="preview-bar">
             <div className="preview-bar-left">
@@ -301,7 +298,7 @@ export default function LandingPage({
               <div className="preview-filter-pills">
                 {(
                   [
-                    ["all", "All (4)"],
+                    ["all", "All (3)"],
                     ["created", "Created"],
                     ["cancelled", "Cancelled"],
                     ["skipped", "Skipped"],
@@ -326,7 +323,9 @@ export default function LandingPage({
             ) : (
               filteredPreview.map((item) => (
                 <div key={item.id} className="preview-row">
-                  <span className={`badge ${item.badgeClass}`}>{item.badgeLabel}</span>
+                  <span className={`badge preview-status-badge ${item.badgeClass}`}>
+                    {item.badgeLabel}
+                  </span>
                   <div>
                     <div className="preview-row-head">
                       <strong>{item.title}</strong>
@@ -338,7 +337,7 @@ export default function LandingPage({
                         </span>
                       )}
                     </div>
-                    <span>{item.detail}</span>
+                    <span className="preview-detail">{item.detail}</span>
                   </div>
                   <div className="preview-meta">
                     <span className="preview-tag">{item.calendar}</span>
@@ -350,55 +349,53 @@ export default function LandingPage({
           </div>
         </section>
 
-        {/* Grouped Features Section */}
+        {/* Grouped, Balanced 3x3 Features Section */}
         <section id="features" className="landing-section">
           <div className="section-heading">
             <h3>Built for RevOps &amp; Sales teams</h3>
-            <p>Everything native Outlook sync misses, organized into three clear layers.</p>
+            <p>Everything native Outlook sync leaves out, in three clear layers.</p>
           </div>
 
           <div className="feature-groups">
-            {/* Group 1: Sync */}
             <div className="feature-group">
-              <div className="group-label group-sync">Sync</div>
+              <div className="group-label">Sync</div>
               <div className="group-cards">
                 <div className="feature-card">
-                  <div className="feature-icon icon-sync">
-                    <RefreshCw size={17} />
+                  <div className="feature-icon">
+                    <RefreshCw size={16} />
                   </div>
                   <div>
                     <h4>Zero Outlook Add-In</h4>
-                    <p>Server-side Microsoft Graph sync across Mac, Windows, Web, and New Outlook.</p>
+                    <p>Server-side sync across Mac, Windows, Web, and New Outlook.</p>
                   </div>
                 </div>
                 <div className="feature-card">
-                  <div className="feature-icon icon-sync">
-                    <Users size={17} />
+                  <div className="feature-icon">
+                    <Users size={16} />
                   </div>
                   <div>
                     <h4>Shared &amp; Secondary Calendars</h4>
-                    <p>Choose primary, secondary, or shared team demo calendars to sync.</p>
+                    <p>Pick primary, secondary, or shared team demo calendars to sync.</p>
                   </div>
                 </div>
                 <div className="feature-card">
-                  <div className="feature-icon icon-sync">
-                    <Calendar size={17} />
+                  <div className="feature-icon">
+                    <Calendar size={16} />
                   </div>
                   <div>
                     <h4>Recurring &amp; Deleted Events</h4>
-                    <p>Expands recurring series and marks deleted Outlook meetings CANCELED.</p>
+                    <p>Expands recurring series and marks deleted meetings Canceled.</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Group 2: Hygiene */}
             <div className="feature-group">
-              <div className="group-label group-hygiene">Hygiene</div>
+              <div className="group-label">Hygiene</div>
               <div className="group-cards">
                 <div className="feature-card">
-                  <div className="feature-icon icon-hygiene">
-                    <Filter size={17} />
+                  <div className="feature-icon">
+                    <Filter size={16} />
                   </div>
                   <div>
                     <h4>CRM Hygiene Controls</h4>
@@ -406,55 +403,54 @@ export default function LandingPage({
                   </div>
                 </div>
                 <div className="feature-card">
-                  <div className="feature-icon icon-hygiene">
-                    <CalendarOff size={17} />
+                  <div className="feature-icon">
+                    <CalendarOff size={16} />
                   </div>
                   <div>
                     <h4>Skip OOO &amp; Solo Blocks</h4>
-                    <p>All-day OOO events and meetings with no attendees stay out of your KPIs.</p>
+                    <p>Keep all-day OOO and solo reminders out of sales KPIs.</p>
                   </div>
                 </div>
                 <div className="feature-card">
-                  <div className="feature-icon icon-hygiene">
-                    <Building2 size={17} />
+                  <div className="feature-icon">
+                    <Building2 size={16} />
                   </div>
                   <div>
-                    <h4>Company, Open Deal &amp; Owner Mapping</h4>
-                    <p>Links meetings to Companies, open Deals only, and the matching HubSpot Owner.</p>
+                    <h4>Company, Deal &amp; Owner Mapping</h4>
+                    <p>Links meetings to Companies, open Deals, and the right Owner.</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Group 3: Control */}
             <div className="feature-group">
-              <div className="group-label group-control">Control</div>
+              <div className="group-label">Control</div>
               <div className="group-cards">
                 <div className="feature-card">
-                  <div className="feature-icon icon-control">
-                    <Eye size={17} />
+                  <div className="feature-icon">
+                    <Eye size={16} />
                   </div>
                   <div>
                     <h4>Dry-Run Preview</h4>
-                    <p>Inspect every create, update, cancel, or skip before touching your CRM.</p>
+                    <p>Inspect every create, update, cancel, or skip before syncing.</p>
                   </div>
                 </div>
                 <div className="feature-card">
-                  <div className="feature-icon icon-control">
-                    <ListChecks size={17} />
+                  <div className="feature-icon">
+                    <ListChecks size={16} />
                   </div>
                   <div>
                     <h4>Full Audit Log</h4>
-                    <p>See exactly why every meeting synced, updated, or was skipped.</p>
+                    <p>See exactly why any meeting synced, updated, or was skipped.</p>
                   </div>
                 </div>
                 <div className="feature-card">
-                  <div className="feature-icon icon-control">
-                    <BellRing size={17} />
+                  <div className="feature-icon">
+                    <BellRing size={16} />
                   </div>
                   <div>
                     <h4>Health Alerts</h4>
-                    <p>Get flagged the moment a HubSpot or Outlook connection breaks, not weeks later.</p>
+                    <p>Get flagged the moment an Outlook or HubSpot token expires.</p>
                   </div>
                 </div>
               </div>
@@ -462,7 +458,7 @@ export default function LandingPage({
           </div>
         </section>
 
-        {/* How It Works */}
+        {/* How It Works + Lower-Friction Email Capture */}
         <section id="how-it-works" className="landing-section">
           <div className="section-heading">
             <h3>Up and running in 2 minutes</h3>
@@ -472,7 +468,7 @@ export default function LandingPage({
             <div className="step-card">
               <div className="step-num">1</div>
               <h4>Connect HubSpot (OAuth)</h4>
-              <p>Authorize your HubSpot portal via OAuth 2.0 with automatic token refresh.</p>
+              <p>Authorize your HubSpot portal via OAuth with automatic token refresh.</p>
             </div>
             <div className="step-card">
               <div className="step-num">2</div>
@@ -482,32 +478,59 @@ export default function LandingPage({
             <div className="step-card">
               <div className="step-num">3</div>
               <h4>Preview &amp; Enable Auto-Sync</h4>
-              <p>Verify your Dry-Run Preview, then let scheduled sync keep HubSpot up to date.</p>
+              <p>Verify your Dry-Run Preview, then let scheduled sync keep HubSpot current.</p>
             </div>
           </div>
 
           <div className="mid-cta-strip">
             <div>
-              <strong>Ready to test on a free or sandbox HubSpot portal?</strong>
-              <span>No credit card, no Outlook plugin, disconnect in one click.</span>
+              <strong>Not ready to connect OAuth today?</strong>
+              <span>Get beta access and a sandbox setup guide by email — no OAuth needed yet.</span>
             </div>
-            {renderCtaButtons("md")}
+            {betaState === "done" ? (
+              <div className="beta-email-success">
+                <CheckCircle2 size={15} /> {betaMessage}
+              </div>
+            ) : (
+              <form className="beta-email-form" onSubmit={handleBetaSignup}>
+                <input
+                  className="input"
+                  type="email"
+                  required
+                  placeholder="you@company.com"
+                  value={betaEmail}
+                  onChange={(e) => setBetaEmail(e.target.value)}
+                  aria-label="Work email for beta access"
+                />
+                <button
+                  className="btn btn-dark"
+                  type="submit"
+                  disabled={betaState === "submitting"}
+                >
+                  <Mail size={14} />{" "}
+                  {betaState === "submitting" ? "Sending..." : "Get beta access"}
+                </button>
+                {betaState === "error" && (
+                  <span className="beta-email-error">{betaMessage}</span>
+                )}
+              </form>
+            )}
           </div>
         </section>
 
-        {/* Social Proof: the problem, in HubSpot users' own words */}
+        {/* Social Proof: Real HubSpot Marketplace Reviews */}
         <section className="landing-section social-proof">
           <div className="section-heading">
             <h3>The problem, in HubSpot users&apos; own words</h3>
             <p>
-              Real reviews of HubSpot&apos;s native Outlook Calendar integration. Disconnects and sync failures
-              are the #1 and #3 most common complaints across 1,545 reviews.
+              Real reviews of HubSpot&apos;s native Outlook Calendar integration across 1,545 Marketplace
+              reviews.
             </p>
           </div>
           <div className="quote-grid">
             {MARKETPLACE_PAIN_QUOTES.map((q) => (
               <figure key={q.author} className="quote-card">
-                <Quote size={16} className="quote-icon" />
+                <Quote size={15} className="quote-icon" />
                 <blockquote>&ldquo;{q.quote}&rdquo;</blockquote>
                 <figcaption>
                   <span className="quote-author">
@@ -522,71 +545,100 @@ export default function LandingPage({
               </figure>
             ))}
           </div>
-
-          {BETA_TESTIMONIALS.length > 0 ? (
-            <div className="quote-grid" style={{ marginTop: 16 }}>
-              {BETA_TESTIMONIALS.map((t) => (
-                <figure key={t.name} className="quote-card quote-card-beta">
-                  <Quote size={16} className="quote-icon" />
-                  <blockquote>&ldquo;{t.quote}&rdquo;</blockquote>
-                  <figcaption>
-                    <span className="quote-author">{t.name}</span>
-                    <span className="quote-source">{t.role} · SyncPulse beta tester</span>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          ) : (
-            <div className="beta-spots-strip">
-              <Users size={15} />
-              <span>
-                <strong>Founding beta: 2 spots left.</strong> Free lifetime access for RevOps teams who share
-                honest feedback.
-              </span>
-            </div>
-          )}
         </section>
 
-        {/* Security & Privacy */}
-        <section id="security" className="card security-card">
+        {/* Pricing Section */}
+        <section id="pricing" className="landing-section">
+          <div className="pricing-card">
+            <div>
+              <span className="group-label">Pricing</span>
+              <h3>Free during beta</h3>
+              <p>
+                Full access to shared calendars, CRM hygiene rules, Deal/Company mapping, and audit logs
+                while we complete HubSpot Marketplace review. Simple per-portal team pricing will launch
+                after beta — early testers keep founding pricing.
+              </p>
+            </div>
+            <div className="pricing-price">
+              <div className="price-amount">$0</div>
+              <div className="price-sub">during beta · no card required</div>
+            </div>
+          </div>
+        </section>
+
+        {/* Security Section (Plain English, technical details linked to /docs) */}
+        <section id="security" className="card security-card landing-section">
           <div className="security-header">
-            <div className="feature-icon icon-hygiene">
-              <ShieldCheck size={20} />
+            <div className="feature-icon">
+              <ShieldCheck size={18} />
             </div>
             <div>
               <h3>Security &amp; Data Transparency</h3>
-              <p>Multi-tenant isolation and least-privilege permissions from day one.</p>
+              <p>Built for RevOps teams who need strict control over CRM and calendar data.</p>
             </div>
           </div>
           <div className="security-points">
             <div>
               <CheckCircle2 size={15} color="#15803d" />
               <span>
-                <strong>Your login tokens are encrypted at rest.</strong>{" "}
-                <span className="tech-note">(AES-256-GCM, stored in PostgreSQL)</span>
+                <strong>Tokens encrypted at rest.</strong> Your HubSpot and Microsoft credentials are never
+                stored in plain text.
               </span>
             </div>
             <div>
               <CheckCircle2 size={15} color="#15803d" />
               <span>
-                <strong>Read-only access. We never edit your calendar.</strong>{" "}
-                <span className="tech-note">
-                  (Microsoft scopes: <code>User.Read</code>, <code>Calendars.Read</code>,{" "}
-                  <code>offline_access</code>)
-                </span>
+                <strong>Read-only Outlook access.</strong> SyncPulse reads selected calendars and never
+                edits or deletes your Outlook events.
               </span>
             </div>
             <div>
               <CheckCircle2 size={15} color="#15803d" />
               <span>
-                <strong>Your data stays separate from other companies, and you can disconnect in 1 click.</strong>{" "}
-                <span className="tech-note">(Per-portal isolation, signed HTTP-only sessions, CSRF-verified OAuth)</span>
+                <strong>Isolated per portal, 1-click disconnect.</strong> Each HubSpot account is
+                strictly separated, and disconnecting revokes syncing immediately.
               </span>
             </div>
           </div>
+          <div className="security-docs-link">
+            <a href="/docs#security" target="_blank" rel="noreferrer">
+              Read technical security &amp; OAuth scope documentation →
+            </a>
+          </div>
+        </section>
 
-          <div className="security-cta-row">
-            {renderCtaButtons("md")}
+        {/* FAQ Section */}
+        <section id="faq" className="landing-section">
+          <div className="section-heading">
+            <h3>Frequently asked questions</h3>
+          </div>
+          <div className="faq-grid">
+            {FAQ_ITEMS.map((item) => (
+              <div key={item.q} className="faq-card">
+                <h4>{item.q}</h4>
+                <p>{item.a}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Final CTA (CTA #3) */}
+        <section className="final-cta-card">
+          <h3>Ready to stop babysitting Outlook sync?</h3>
+          <p>Test free on a sandbox or live HubSpot portal in under 2 minutes.</p>
+          <div className="hero-cta-row">
+            {oauthConfigured.hubspot ? (
+              <a className="btn btn-primary btn-lg" href="/api/auth/hubspot/start">
+                <Link2 size={15} /> Connect HubSpot Free
+              </a>
+            ) : (
+              <button className="btn btn-primary btn-lg" disabled>
+                <Link2 size={15} /> HubSpot OAuth (Configure .env)
+              </button>
+            )}
+            <a className="btn btn-lg" href="#sample-preview">
+              <Eye size={15} /> See a sample sync
+            </a>
           </div>
         </section>
 
@@ -622,7 +674,9 @@ export default function LandingPage({
         <footer className="landing-footer">
           <span>© {new Date().getFullYear()} SyncPulse — Outlook Calendar ↔ HubSpot</span>
           <div className="landing-footer-links">
-            <a href="#how-it-works">Docs</a>
+            <a href="/docs" target="_blank" rel="noreferrer">
+              Docs
+            </a>
             <a href="mailto:support@syncpulse.app">Support</a>
             <a href="/api/health" target="_blank" rel="noreferrer">
               Status

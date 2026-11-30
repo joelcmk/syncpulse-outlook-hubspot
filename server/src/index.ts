@@ -29,6 +29,7 @@ import {
   stopAllSchedulers,
 } from "./scheduler";
 import {
+  addBetaSignup,
   getDatabaseHealth,
   getFirstTenantId,
   getPublicState,
@@ -188,6 +189,74 @@ app.get("/api/cron/sync", async (req, res) => {
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
   }
+});
+
+// Low-friction beta access signup (no OAuth required)
+const betaSignupHits = new Map<string, number[]>();
+app.post("/api/beta-signup", async (req, res) => {
+  try {
+    const ip = String(req.headers["x-forwarded-for"] || req.ip || "unknown").split(",")[0].trim();
+    const now = Date.now();
+    const recent = (betaSignupHits.get(ip) || []).filter((t) => now - t < 60 * 60 * 1000);
+    if (recent.length >= 5) {
+      return res.status(429).json({ error: "Too many requests. Please try again later." });
+    }
+    betaSignupHits.set(ip, [...recent, now]);
+
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) {
+      return res.status(400).json({ error: "Please enter a valid work email." });
+    }
+    const source = String(req.body?.source || "landing").slice(0, 40);
+    await addBetaSignup(email, source);
+    res.json({ ok: true });
+  } catch (err: any) {
+    res.status(500).json({ error: "Could not save your signup. Please try again." });
+  }
+});
+
+app.get("/docs", (_req, res) => {
+  res.type("html").send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SyncPulse Docs</title>
+<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:48px auto;padding:0 20px;line-height:1.6;color:#1e293b}h2{margin-top:36px;border-top:1px solid #e2e8f0;padding-top:24px}code{background:#f1f5f9;padding:1px 6px;border-radius:4px;font-size:.9em}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #e2e8f0;padding:8px;text-align:left}a{color:#c2410c}</style></head>
+<body>
+<p><a href="/">&larr; Back to SyncPulse</a></p>
+<h1>SyncPulse Documentation</h1>
+<p>Technical reference for RevOps admins and security reviewers.</p>
+
+<h2 id="getting-started">Getting started</h2>
+<ol>
+  <li>Click <strong>Connect HubSpot Free</strong> and approve the OAuth request.</li>
+  <li>Connect Microsoft 365 / Outlook (read-only), or use Sample Outlook Mode to test.</li>
+  <li>Choose calendars and hygiene rules, run a <strong>Dry-Run Preview</strong>, then enable auto-sync.</li>
+</ol>
+
+<h2 id="security">Security details</h2>
+<ul>
+  <li><strong>Token encryption:</strong> HubSpot and Microsoft OAuth access and refresh tokens are encrypted at rest with AES-256-GCM before being written to the database (PostgreSQL in production).</li>
+  <li><strong>Tenant isolation:</strong> Each HubSpot portal is stored as a separate tenant record. Sessions use signed, HTTP-only, Secure cookies.</li>
+  <li><strong>OAuth hardening:</strong> HubSpot and Microsoft OAuth callbacks use signed, expiring <code>state</code> values to prevent CSRF.</li>
+  <li><strong>Disconnect:</strong> Disconnecting HubSpot or Microsoft from the dashboard deletes the stored tokens for that connection immediately.</li>
+</ul>
+
+<h2 id="permissions">Permissions requested</h2>
+<table>
+  <tr><th>Provider</th><th>Scope</th><th>Why</th></tr>
+  <tr><td>Microsoft</td><td><code>User.Read</code></td><td>Identify the connected Outlook account</td></tr>
+  <tr><td>Microsoft</td><td><code>Calendars.Read</code></td><td>Read events from calendars you select (read-only)</td></tr>
+  <tr><td>Microsoft</td><td><code>offline_access</code></td><td>Keep syncing without daily re-login</td></tr>
+  <tr><td>HubSpot</td><td><code>crm.objects.contacts.read/write</code></td><td>Match attendees and log meetings</td></tr>
+  <tr><td>HubSpot</td><td><code>crm.objects.companies.read/write</code></td><td>Associate meetings with companies</td></tr>
+  <tr><td>HubSpot</td><td><code>crm.objects.deals.read/write</code></td><td>Associate meetings with open deals</td></tr>
+  <tr><td>HubSpot</td><td><code>crm.objects.owners.read</code></td><td>Assign the correct meeting owner</td></tr>
+</table>
+
+<h2 id="unverified">Why HubSpot shows an "unverified app" prompt</h2>
+<p>HubSpot shows this screen for every new OAuth app until it has 3 active installs and passes App Marketplace review. You'll be asked to type "I accept the risk" to continue. Testing on a free HubSpot CRM portal or sandbox first is a safe way to evaluate SyncPulse.</p>
+
+<h2 id="support">Support</h2>
+<p>Email <a href="mailto:support@syncpulse.app">support@syncpulse.app</a>. Service status: <a href="/api/health">/api/health</a>.</p>
+</body></html>`);
 });
 
 app.get("/privacy", (_req, res) => {
@@ -530,7 +599,7 @@ if (!IS_VERCEL) {
   if (fs.existsSync(clientDistDir)) {
     app.use(express.static(clientDistDir));
     app.get("*", (req, res, next) => {
-      if (req.path.startsWith("/api/") || req.path === "/privacy" || req.path === "/terms") {
+      if (req.path.startsWith("/api/") || req.path === "/privacy" || req.path === "/terms" || req.path === "/docs") {
         return next();
       }
       res.sendFile(path.join(clientDistDir, "index.html"));
