@@ -1,0 +1,20 @@
+name: SyncPulse Background Sync
+
+on:
+  schedule:
+    # Run every 5 minutes so Outlook <-> HubSpot stays synced with the browser tab closed
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger SyncPulse /api/cron/sync
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS --fail-with-body \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://syncpulse-outlook-hubspot.vercel.app/api/cron/sync"
+          echo ""
