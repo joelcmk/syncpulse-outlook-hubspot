@@ -18,6 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import CalendarView from "./CalendarView";
+import LandingPage from "./LandingPage";
 
 interface OutlookCalendarInfo {
   id: string;
@@ -328,82 +329,16 @@ export default function App() {
 
   if (!state && unauthMeta) {
     return (
-      <div className="page" style={{ maxWidth: 560, paddingTop: 64 }}>
-        <section className="card" style={{ padding: 28 }}>
-          <div className="brand" style={{ marginBottom: 16 }}>
-            <div className="brand-icon">
-              <Calendar size={22} />
-            </div>
-            <div>
-              <h1 style={{ fontSize: 20 }}>SyncPulse — Outlook ↔ HubSpot</h1>
-              <p>Zero-plugin cloud calendar sync, CRM hygiene rules &amp; proactive health monitoring</p>
-            </div>
-          </div>
-
-          {banner && (
-            <div className={`banner banner-${banner.type}`} style={{ marginBottom: 16 }}>
-              <span>{banner.text}</span>
-              <button className="btn btn-sm" onClick={() => setBanner(null)}>
-                Dismiss
-              </button>
-            </div>
-          )}
-
-          <p style={{ fontSize: 14, color: "#475569", marginTop: 0, marginBottom: 18 }}>
-            Sign in by connecting your HubSpot portal. Your OAuth tokens are encrypted at rest with AES-256-GCM
-            and isolated per HubSpot account.
-          </p>
-
-          {unauthMeta.oauthConfigured.hubspot ? (
-            <a
-              className="btn btn-primary"
-              href="/api/auth/hubspot/start"
-              style={{ width: "100%", justifyContent: "center", padding: "11px 16px" }}
-            >
-              <Link2 size={16} /> Sign In &amp; Connect HubSpot (OAuth)
-            </a>
-          ) : (
-            <div className="banner banner-info" style={{ marginBottom: 14 }}>
-              <span>
-                HubSpot Public App OAuth is not configured yet (add <code>HUBSPOT_CLIENT_ID</code> &amp;{" "}
-                <code>HUBSPOT_CLIENT_SECRET</code> in <code>.env</code>).
-              </span>
-            </div>
-          )}
-
-          {!unauthMeta.isProduction && (
-            <>
-              <div className="divider" />
-              <p className="help-text" style={{ marginTop: 0 }}>
-                <strong>Local Dev Option:</strong> Connect with a HubSpot Developer Test Account Private App token:
-              </p>
-              <form onSubmit={connectHubSpotToken}>
-                <div className="input-group">
-                  <input
-                    className="input"
-                    type="password"
-                    placeholder="pat-na1-... (Private App Access Token)"
-                    value={hsToken}
-                    onChange={(e) => setHsToken(e.target.value)}
-                  />
-                  <button className="btn btn-dark" type="submit" disabled={busy !== null || !hsToken.trim()}>
-                    <KeyRound size={14} /> {busy === "hs-connect" ? "Verifying..." : "Connect"}
-                  </button>
-                </div>
-              </form>
-            </>
-          )}
-
-          <div style={{ marginTop: 20, fontSize: 12, color: "#64748b", display: "flex", gap: 14 }}>
-            <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
-              Privacy Policy
-            </a>
-            <a href="/terms" target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
-              Terms of Service
-            </a>
-          </div>
-        </section>
-      </div>
+      <LandingPage
+        oauthConfigured={unauthMeta.oauthConfigured}
+        isProduction={unauthMeta.isProduction}
+        banner={banner}
+        onDismissBanner={() => setBanner(null)}
+        hsToken={hsToken}
+        onHsTokenChange={setHsToken}
+        onConnectToken={connectHubSpotToken}
+        busy={busy}
+      />
     );
   }
 
