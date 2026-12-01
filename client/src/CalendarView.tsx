@@ -241,41 +241,31 @@ export default function CalendarView({
 
   if (!microsoftConnected) {
     return (
-      <section className="card cal-empty-wrap">
-        {/* Faded calendar skeleton preview behind the empty state */}
-        <div className="cal-skeleton-bg" aria-hidden="true">
+      <section className="card cal-empty-inline">
+        <div className="cal-empty-header">
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
+              Your synced Outlook calendar will appear here
+            </div>
+            <p style={{ margin: "3px 0 0", fontSize: 13, color: "#475569" }}>
+              Connect Outlook above to load your Primary &amp; Shared calendars, or preview with sample
+              meetings first.
+            </p>
+          </div>
+          <button className="btn" onClick={onEnableDemo} disabled={busy !== null}>
+            Preview with sample events
+          </button>
+        </div>
+
+        {/* Clean, unobstructed 5-day calendar skeleton preview */}
+        <div className="cal-skeleton-grid" aria-hidden="true">
           {["MON", "TUE", "WED", "THU", "FRI"].map((day, idx) => (
             <div key={day} className="cal-skeleton-col">
               <div className="cal-skeleton-day">{day}</div>
-              <div className="cal-skeleton-event" style={{ marginTop: idx % 2 === 0 ? 12 : 44 }} />
+              <div className="cal-skeleton-event" style={{ marginTop: idx % 2 === 0 ? 10 : 38 }} />
               {idx % 2 === 1 && <div className="cal-skeleton-event short" />}
             </div>
           ))}
-        </div>
-
-        <div className="cal-empty-foreground">
-          <CalendarIcon size={28} color="#475569" style={{ marginBottom: 8 }} />
-          <div style={{ fontSize: 15.5, fontWeight: 700, color: "#0f172a", marginBottom: 4 }}>
-            Your synced Outlook calendar will appear here
-          </div>
-          <p style={{ maxWidth: 420, margin: "0 auto 14px", fontSize: 13.5, color: "#475569" }}>
-            See your Primary &amp; Shared calendars alongside real-time HubSpot sync status for every
-            meeting.
-          </p>
-          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-            {microsoftOAuthConfigured && (
-              <a className="btn btn-primary" href="/api/auth/microsoft/start">
-                <Link2 size={15} /> Connect Outlook
-              </a>
-            )}
-            <button
-              className="btn"
-              onClick={onEnableDemo}
-              disabled={busy !== null}
-            >
-              Preview with sample events
-            </button>
-          </div>
         </div>
       </section>
     );

@@ -104,7 +104,15 @@ body {
 }
 
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primary:disabled {
+  opacity: 1;
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #64748b;
   cursor: not-allowed;
 }
 
@@ -2054,22 +2062,38 @@ html {
 }
 
 .avatar-btn {
-  width: 36px;
   height: 36px;
-  border-radius: 50%;
+  padding: 3px 8px 3px 4px;
+  border-radius: 999px;
   border: 1px solid var(--border);
-  background: #0f172a;
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 700;
+  background: #ffffff;
+  color: #334155;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 5px;
   cursor: pointer;
 }
 
 .avatar-btn:hover {
-  background: #1e293b;
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.avatar-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-chevron {
+  color: #64748b;
 }
 
 .avatar-dropdown {
@@ -2178,23 +2202,24 @@ html {
 .dot-amber { background: #d97706; }
 .dot-red { background: #dc2626; }
 
-.cal-empty-wrap {
-  position: relative;
-  overflow: hidden;
-  padding: 36px 20px !important;
-  min-height: 250px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.cal-empty-inline {
+  padding: 20px !important;
 }
 
-.cal-skeleton-bg {
-  position: absolute;
-  inset: 16px;
+.cal-empty-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.cal-skeleton-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 10px;
-  opacity: 0.32;
+  opacity: 0.45;
   pointer-events: none;
 }
 
@@ -2202,18 +2227,19 @@ html {
   border: 1px dashed #cbd5e1;
   border-radius: 8px;
   padding: 10px;
+  min-height: 150px;
   background: #f8fafc;
 }
 
 .cal-skeleton-day {
   font-size: 11px;
   font-weight: 700;
-  color: #94a3b8;
+  color: #64748b;
   margin-bottom: 8px;
 }
 
 .cal-skeleton-event {
-  height: 46px;
+  height: 44px;
   border-radius: 6px;
   background: #e2e8f0;
   margin-bottom: 8px;
@@ -2222,16 +2248,4 @@ html {
 .cal-skeleton-event.short {
   height: 28px;
   background: #dbeafe;
-}
-
-.cal-empty-foreground {
-  position: relative;
-  z-index: 1;
-  text-align: center;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(4px);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 22px 26px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }

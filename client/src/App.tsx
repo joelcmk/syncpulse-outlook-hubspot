@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Eye,
   KeyRound,
@@ -416,26 +417,6 @@ export default function App() {
           </div>
         </div>
         <div className="top-actions">
-          {state.autoSync?.enabled && (
-            <span
-              className="badge badge-green"
-              style={{ padding: "6px 10px", fontSize: 12 }}
-              title={
-                state.autoSync.nextRunAt
-                  ? `Next automatic sync at ${formatTime(state.autoSync.nextRunAt)}`
-                  : "Waiting for both HubSpot and Microsoft 365 connections"
-              }
-            >
-              <Clock size={13} />
-              Auto-Sync ({state.autoSync.intervalMinutes}m)
-              {state.autoSync.nextRunAt
-                ? ` • Next ${new Date(state.autoSync.nextRunAt).toLocaleTimeString([], {
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}`
-                : ""}
-            </span>
-          )}
           <button
             className="btn"
             onClick={() => runSync(true)}
@@ -470,15 +451,20 @@ export default function App() {
               aria-label="Account menu"
               title="Account & Sign Out"
             >
-              <span>
+              <span className="avatar-circle">
                 {(state.microsoft?.userEmail?.[0] || "H").toUpperCase()}
               </span>
+              <ChevronDown size={14} className="avatar-chevron" />
             </button>
             {avatarOpen && (
               <div className="avatar-dropdown">
                 <div className="avatar-dropdown-meta">
-                  <strong>{state.microsoft?.userEmail || "HubSpot Portal"}</strong>
-                  <span>Portal #{state.hubspot?.portalId || "—"}</span>
+                  <strong>{state.microsoft?.userEmail || "HubSpot Account"}</strong>
+                  <span>
+                    {state.hubspot?.accountType === "DEVELOPER_TEST"
+                      ? "HubSpot Developer Sandbox"
+                      : "HubSpot CRM"}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -567,7 +553,7 @@ export default function App() {
           </div>
           <div className="stat-sub">
             {state.hubspot?.connected
-              ? `Portal #${state.hubspot.portalId || "—"} · Checked ${formatRelativeTime(state.hubspot.lastCheckedAt)}`
+              ? `${state.hubspot.accountType === "DEVELOPER_TEST" ? "HubSpot Sandbox" : "HubSpot CRM"} · Checked ${formatRelativeTime(state.hubspot.lastCheckedAt)}`
               : "Reconnect in Health & Logs"}
           </div>
         </div>
@@ -601,11 +587,17 @@ export default function App() {
           <div className="stat-label">Synced Meetings</div>
           <div className="stat-num">{state.syncedCount}</div>
           <div className="stat-sub">
-            {state.syncedCount === 1 ? "1 total synced to HubSpot" : `${state.syncedCount} total synced to HubSpot`}
+            {state.microsoft?.mode === "demo"
+              ? `${state.syncedCount} from sample data`
+              : state.syncedCount === 1
+                ? "1 total synced to HubSpot"
+                : `${state.syncedCount} total synced to HubSpot`}
           </div>
         </div>
         <div className="stat-box">
-          <div className="stat-label">Last Sync Run</div>
+          <div className="stat-label">
+            {!state.microsoft?.connected && state.lastSyncAt ? "Last Successful Sync" : "Last Sync Run"}
+          </div>
           <div
             className="stat-num-sm"
             style={{ marginTop: 6 }}
@@ -614,9 +606,13 @@ export default function App() {
             {formatRelativeTime(state.lastSyncAt)}
           </div>
           <div className="stat-sub">
-            {state.lastSyncAt
-              ? `${state.syncedCount} synced, ${state.auditLog.filter((e) => e.action === "error").length} errors`
-              : "Waiting for first sync"}
+            {!state.lastSyncAt
+              ? "Waiting for first sync"
+              : !state.microsoft?.connected
+                ? "Before disconnect"
+                : state.microsoft.mode === "demo"
+                  ? "Sample preview run"
+                  : `${state.syncedCount} synced, ${state.auditLog.filter((e) => e.action === "error").length} errors`}
           </div>
         </div>
       </div>
@@ -927,12 +923,30 @@ export default function App() {
 
           <div className="toggle-row" style={{ gridColumn: "1 / -1" }}>
             <div>
-              <strong>Automatic Background Sync</strong>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <strong>Automatic Background Sync</strong>
+                {state.rules.autoSyncEnabled && (
+                  <span
+                    className={`badge ${
+                      state.hubspot?.connected && state.microsoft?.connected ? "badge-green" : "badge-gray"
+                    }`}
+                  >
+                    <Clock size={12} />
+                    {!state.microsoft?.connected
+                      ? "Auto-Sync paused — Outlook disconnected"
+                      : !state.hubspot?.connected
+                        ? "Auto-Sync paused — HubSpot disconnected"
+                        : `Active (${state.rules.autoSyncIntervalMinutes}m)`}
+                  </span>
+                )}
+              </div>
               <span>
                 {state.rules.autoSyncEnabled
-                  ? state.autoSync?.nextRunAt
-                    ? `Active — next scheduled sync at ${formatTime(state.autoSync.nextRunAt)}`
-                    : "Enabled — waiting for both HubSpot and Microsoft 365 to be connected"
+                  ? !state.microsoft?.connected
+                    ? "Paused until Outlook is reconnected."
+                    : state.autoSync?.nextRunAt
+                      ? `Next scheduled sync at ${formatTime(state.autoSync.nextRunAt)}`
+                      : "Runs automatically in the background even when this tab is closed."
                   : "Run hands-free cloud sync on a recurring schedule (refreshes OAuth tokens automatically)"}
               </span>
             </div>
