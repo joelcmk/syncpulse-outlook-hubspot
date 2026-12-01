@@ -227,7 +227,15 @@ export default function LandingPage({
         <div className="landing-sticky-inner">
           <a href="#top" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
             <div className="brand-icon">
-              <Calendar size={18} />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M2.5 13h4.5l2.2-6.5 3.6 13 2.7-8.5 1.8 2h4.2"
+                  stroke="#ffffff"
+                  strokeWidth="2.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </div>
             <div>
               <h1>SyncPulse</h1>

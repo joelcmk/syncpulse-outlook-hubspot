@@ -122,6 +122,34 @@ function formatTime(iso?: string | null) {
   }
 }
 
+function formatRelativeTime(iso?: string | null): string {
+  if (!iso) return "Never";
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} ${diffHr === 1 ? "hour" : "hours"} ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  return `${diffDays} ${diffDays === 1 ? "day" : "days"} ago`;
+}
+
+function PulseLogo({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M2.5 13h4.5l2.2-6.5 3.6 13 2.7-8.5 1.8 2h4.2"
+        stroke="#ffffff"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export default function App() {
   const [state, setState] = useState<PublicState | null>(null);
   const [unauthMeta, setUnauthMeta] = useState<UnauthMeta | null>(null);
@@ -133,6 +161,7 @@ export default function App() {
   const [actionFilter, setActionFilter] = useState<string>("all");
   const [activeTab, setActiveTab] = useState<"calendar" | "dashboard">("calendar");
   const [syncVersion, setSyncVersion] = useState(0);
+  const [avatarOpen, setAvatarOpen] = useState(false);
 
   async function fetchStatus() {
     try {
@@ -379,11 +408,11 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <div className="brand-icon">
-            <Calendar size={22} />
+            <PulseLogo size={21} />
           </div>
           <div>
-            <h1>SyncPulse — Outlook ↔ HubSpot</h1>
-            <p>Zero-plugin cloud calendar sync with recurring support &amp; proactive health monitoring</p>
+            <h1>SyncPulse for Outlook + HubSpot</h1>
+            <p>Keep Outlook and HubSpot calendars in sync.</p>
           </div>
         </div>
         <div className="top-actions">
@@ -411,6 +440,7 @@ export default function App() {
             className="btn"
             onClick={() => runSync(true)}
             disabled={busy !== null || !state.microsoft?.connected}
+            title={!state.microsoft?.connected ? "Connect Outlook first" : "Preview what will sync without modifying HubSpot"}
           >
             <Eye size={15} />
             {busy === "dry-run" ? "Previewing..." : "Preview Sync (Dry Run)"}
@@ -419,19 +449,73 @@ export default function App() {
             className="btn btn-primary"
             onClick={() => runSync(false)}
             disabled={busy !== null || !state.microsoft?.connected || !state.hubspot?.connected}
+            title={
+              !state.microsoft?.connected
+                ? "Connect Outlook first"
+                : !state.hubspot?.connected
+                  ? "Connect HubSpot first"
+                  : "Sync Outlook meetings to HubSpot now"
+            }
           >
             <Play size={15} />
             {busy === "sync" ? "Syncing..." : "Sync Now to HubSpot"}
           </button>
-          <button
-            className="btn btn-sm"
-            onClick={signOut}
-            title="Sign out of this HubSpot portal session"
-          >
-            <LogOut size={14} /> Sign Out
-          </button>
+
+          <div className="avatar-menu-wrap">
+            <button
+              type="button"
+              className="avatar-btn"
+              onClick={() => setAvatarOpen((v) => !v)}
+              aria-expanded={avatarOpen}
+              aria-label="Account menu"
+              title="Account & Sign Out"
+            >
+              <span>
+                {(state.microsoft?.userEmail?.[0] || "H").toUpperCase()}
+              </span>
+            </button>
+            {avatarOpen && (
+              <div className="avatar-dropdown">
+                <div className="avatar-dropdown-meta">
+                  <strong>{state.microsoft?.userEmail || "HubSpot Portal"}</strong>
+                  <span>Portal #{state.hubspot?.portalId || "—"}</span>
+                </div>
+                <button
+                  type="button"
+                  className="avatar-dropdown-item"
+                  onClick={() => {
+                    setAvatarOpen(false);
+                    signOut();
+                  }}
+                >
+                  <LogOut size={14} /> Sign Out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
+
+      {/* Single Actionable Status Banner when Outlook is disconnected */}
+      {!state.microsoft?.connected && (
+        <div className="connect-banner">
+          <div className="connect-banner-text">
+            <span className="stat-dot dot-red" />
+            <span>
+              <strong>Outlook is disconnected</strong> — connect it to start syncing your calendars to HubSpot.
+            </span>
+          </div>
+          {state.oauthConfigured.microsoft ? (
+            <a className="btn btn-primary btn-sm" href="/api/auth/microsoft/start">
+              <Link2 size={14} /> Connect Outlook
+            </a>
+          ) : (
+            <button className="btn btn-primary btn-sm" onClick={enableDemoOutlook} disabled={busy !== null}>
+              Preview with sample events
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Banners & Active Health Alerts */}
       {banner && (
@@ -467,7 +551,7 @@ export default function App() {
           className={`nav-tab ${activeTab === "dashboard" ? "active" : ""}`}
           onClick={() => setActiveTab("dashboard")}
         >
-          <SlidersHorizontal size={15} /> Sync Health, Rules &amp; Audit Log
+          <SlidersHorizontal size={15} /> Health &amp; Logs
         </button>
       </nav>
 
@@ -475,28 +559,64 @@ export default function App() {
       <div className="stats-strip">
         <div className="stat-box">
           <div className="stat-label">HubSpot Status</div>
-          <div className="stat-num" style={{ color: state.hubspot?.connected ? "#166534" : "#991b1b" }}>
-            {state.hubspot?.connected ? "Healthy" : "Disconnected"}
+          <div className="stat-status-row">
+            <span className={`stat-dot ${state.hubspot?.connected ? "dot-green" : "dot-red"}`} />
+            <span className="stat-num-sm">
+              {state.hubspot?.connected ? "Healthy" : "Disconnected"}
+            </span>
+          </div>
+          <div className="stat-sub">
+            {state.hubspot?.connected
+              ? `Portal #${state.hubspot.portalId || "—"} · Checked ${formatRelativeTime(state.hubspot.lastCheckedAt)}`
+              : "Reconnect in Health & Logs"}
           </div>
         </div>
         <div className="stat-box">
           <div className="stat-label">Outlook Status</div>
-          <div className="stat-num" style={{ color: state.microsoft?.connected ? "#166534" : "#991b1b" }}>
+          <div className="stat-status-row">
+            <span
+              className={`stat-dot ${
+                state.microsoft?.connected
+                  ? state.microsoft.mode === "demo"
+                    ? "dot-amber"
+                    : "dot-green"
+                  : "dot-red"
+              }`}
+            />
+            <span className="stat-num-sm">
+              {state.microsoft?.connected
+                ? state.microsoft.mode === "demo"
+                  ? "Sample Mode"
+                  : "Healthy"
+                : "Disconnected"}
+            </span>
+          </div>
+          <div className="stat-sub">
             {state.microsoft?.connected
-              ? state.microsoft.mode === "demo"
-                ? "Sample Mode"
-                : "Healthy"
-              : "Disconnected"}
+              ? state.microsoft.userEmail || "Connected"
+              : "Action needed — connect Outlook"}
           </div>
         </div>
         <div className="stat-box">
-          <div className="stat-label">Synced Meetings Tracked</div>
+          <div className="stat-label">Synced Meetings</div>
           <div className="stat-num">{state.syncedCount}</div>
+          <div className="stat-sub">
+            {state.syncedCount === 1 ? "1 total synced to HubSpot" : `${state.syncedCount} total synced to HubSpot`}
+          </div>
         </div>
         <div className="stat-box">
           <div className="stat-label">Last Sync Run</div>
-          <div className="stat-num" style={{ fontSize: 14, marginTop: 10 }}>
-            {formatTime(state.lastSyncAt)}
+          <div
+            className="stat-num-sm"
+            style={{ marginTop: 6 }}
+            title={state.lastSyncAt ? formatTime(state.lastSyncAt) : "No sync has run yet"}
+          >
+            {formatRelativeTime(state.lastSyncAt)}
+          </div>
+          <div className="stat-sub">
+            {state.lastSyncAt
+              ? `${state.syncedCount} synced, ${state.auditLog.filter((e) => e.action === "error").length} errors`
+              : "Waiting for first sync"}
           </div>
         </div>
       </div>
