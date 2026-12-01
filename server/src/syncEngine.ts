@@ -182,13 +182,15 @@ async function executeCalendarSync(
 
       if (existing.status === "cancelled") {
         skipped++;
-        entries.push({
-          ...entryBase,
-          action: "skipped",
-          matchedContacts: externalAttendees.map((a) => a.email),
-          hubspotMeetingId: existing.hubspotMeetingId,
-          reason: "Unchanged: Already marked CANCELED in HubSpot.",
-        });
+        if (dryRun) {
+          entries.push({
+            ...entryBase,
+            action: "skipped",
+            matchedContacts: externalAttendees.map((a) => a.email),
+            hubspotMeetingId: existing.hubspotMeetingId,
+            reason: "Unchanged: Already marked CANCELED in HubSpot.",
+          });
+        }
         continue;
       }
 
@@ -253,13 +255,16 @@ async function executeCalendarSync(
         };
       }
       skipped++;
-      entries.push({
-        ...entryBase,
-        action: "skipped",
-        matchedContacts: externalAttendees.map((a) => a.email),
-        hubspotMeetingId: existing.hubspotMeetingId,
-        reason: "Unchanged: Already synced and up-to-date in HubSpot.",
-      });
+      // Only include unchanged entries in dry-run previews; don't spam the persistent audit log on every auto-sync
+      if (dryRun) {
+        entries.push({
+          ...entryBase,
+          action: "skipped",
+          matchedContacts: externalAttendees.map((a) => a.email),
+          hubspotMeetingId: existing.hubspotMeetingId,
+          reason: "Unchanged: Already synced and up-to-date in HubSpot.",
+        });
+      }
       continue;
     }
 

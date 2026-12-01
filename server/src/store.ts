@@ -419,8 +419,24 @@ export async function saveTenantState(
 }
 
 export async function appendAuditEntries(tenantId: string, entries: SyncAuditEntry[]): Promise<void> {
+  if (entries.length === 0) return;
   const state = await loadTenantState(tenantId);
-  state.auditLog = [...entries, ...state.auditLog].slice(0, 200);
+
+  // Deduplicate repeated identical "skipped" entries (e.g. same internal meeting skipped every 5m)
+  // while always preserving created, updated, cancelled, error, and dry_run history.
+  const incomingSkipKeys = new Set(
+    entries
+      .filter((e) => e.action === "skipped")
+      .map((e) => `${e.subject}|${e.startTime || ""}|${e.reason}`)
+  );
+
+  const filteredExisting = state.auditLog.filter((existing) => {
+    if (existing.action !== "skipped") return true;
+    const key = `${existing.subject}|${existing.startTime || ""}|${existing.reason}`;
+    return !incomingSkipKeys.has(key);
+  });
+
+  state.auditLog = [...entries, ...filteredExisting].slice(0, 200);
   await saveTenantState(tenantId, state);
 }
 
