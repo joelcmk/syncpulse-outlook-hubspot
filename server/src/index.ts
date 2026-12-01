@@ -547,7 +547,11 @@ app.get("/api/calendar/events", requireTenant, async (req: TenantRequest, res) =
       const mapped = state.eventMap[ev.id];
       const calEnabled = state.rules.selectedCalendarIds.includes(ev.calendarId);
       const totalAttendees = (ev.attendees || []).filter((a) => a.emailAddress?.address?.trim()).length;
-      const externalAttendees = getExternalAttendeeEmails(ev, state.rules.excludedDomains);
+      const externalAttendees = getExternalAttendeeEmails(
+        ev,
+        state.rules.excludedDomains,
+        state.microsoft?.userEmail
+      );
 
       let syncStatus: "synced" | "cancelled" | "skipped" | "pending" = "pending";
       let syncReason = "Ready to sync on next run.";

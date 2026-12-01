@@ -16,18 +16,38 @@ function parseUtcMs(dateTimeStr: string): number {
   return Number.isNaN(parsed) ? Date.now() : parsed;
 }
 
-export function getExternalAttendeeEmails(event: OutlookEvent, excludedDomains: string[]): Array<{ email: string; name?: string }> {
+export function getExternalAttendeeEmails(
+  event: OutlookEvent,
+  excludedDomains: string[],
+  selfEmail?: string | null
+): Array<{ email: string; name?: string }> {
   const excluded = new Set(excludedDomains.map((d) => d.trim().toLowerCase()).filter(Boolean));
+  const self = selfEmail?.trim().toLowerCase() || "";
   const seen = new Set<string>();
   const results: Array<{ email: string; name?: string }> = [];
 
-  for (const att of event.attendees || []) {
-    const email = att.emailAddress?.address?.trim().toLowerCase();
-    if (!email || seen.has(email)) continue;
+  const candidates: Array<{ address?: string; name?: string }> = [
+    ...(event.attendees || []).map((a) => ({
+      address: a.emailAddress?.address,
+      name: a.emailAddress?.name,
+    })),
+  ];
+
+  // Include external organizer for inbound invites (when someone else invites you to a meeting)
+  if (event.organizer?.emailAddress?.address) {
+    candidates.push({
+      address: event.organizer.emailAddress.address,
+      name: event.organizer.emailAddress.name,
+    });
+  }
+
+  for (const person of candidates) {
+    const email = person.address?.trim().toLowerCase();
+    if (!email || email === self || seen.has(email)) continue;
     const domain = email.split("@")[1] || "";
     if (excluded.has(domain)) continue;
     seen.add(email);
-    results.push({ email, name: att.emailAddress?.name });
+    results.push({ email, name: person.name });
   }
   return results;
 }
@@ -137,9 +157,10 @@ async function executeCalendarSync(
       continue;
     }
 
-    // Rule 3: External attendee & internal-domain CRM hygiene filter
+    // Rule 3: External attendee & internal-domain CRM hygiene filter (includes inbound external organizers)
+    const selfEmail = state.microsoft?.userEmail;
     const totalAttendees = (ev.attendees || []).filter((a) => a.emailAddress?.address?.trim()).length;
-    const externalAttendees = getExternalAttendeeEmails(ev, rules.excludedDomains);
+    const externalAttendees = getExternalAttendeeEmails(ev, rules.excludedDomains, selfEmail);
     if (externalAttendees.length === 0) {
       skipped++;
       entries.push({
