@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
+  Link2,
   Play,
   RefreshCw,
   Repeat,
@@ -51,6 +52,7 @@ interface CalendarViewProps {
   hubspotPortalId?: number;
   hubspotUiDomain?: string;
   microsoftConnected: boolean;
+  microsoftOAuthConfigured: boolean;
   syncVersion: number;
   busy: string | null;
   onRunSync: (dryRun: boolean) => Promise<void>;
@@ -87,6 +89,7 @@ export default function CalendarView({
   hubspotPortalId,
   hubspotUiDomain,
   microsoftConnected,
+  microsoftOAuthConfigured,
   syncVersion,
   busy,
   onRunSync,
@@ -248,9 +251,20 @@ export default function CalendarView({
             Once connected, you&apos;ll see your Primary &amp; Shared Outlook calendars alongside real-time HubSpot CRM
             sync status for every meeting.
           </p>
-          <button className="btn btn-primary" onClick={onEnableDemo} disabled={busy !== null}>
-            Enable Sample Outlook Events
-          </button>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            {microsoftOAuthConfigured && (
+              <a className="btn btn-primary" href="/api/auth/microsoft/start">
+                <Link2 size={15} /> Connect Microsoft 365 / Outlook
+              </a>
+            )}
+            <button
+              className={microsoftOAuthConfigured ? "btn" : "btn btn-primary"}
+              onClick={onEnableDemo}
+              disabled={busy !== null}
+            >
+              Try Sample Outlook Events
+            </button>
+          </div>
         </div>
       </section>
     );

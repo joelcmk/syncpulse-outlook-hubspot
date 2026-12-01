@@ -507,6 +507,7 @@ export default function App() {
           hubspotPortalId={state.hubspot?.portalId}
           hubspotUiDomain={state.hubspot?.uiDomain}
           microsoftConnected={Boolean(state.microsoft?.connected)}
+          microsoftOAuthConfigured={Boolean(state.oauthConfigured?.microsoft)}
           syncVersion={syncVersion}
           busy={busy}
           onRunSync={runSync}
