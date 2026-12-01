@@ -7,7 +7,7 @@
     { "source": "/privacy", "destination": "/api/index" },
     { "source": "/terms", "destination": "/api/index" },
     { "source": "/docs", "destination": "/api/index" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|_vercel/).*)", "destination": "/index.html" }
   ],
   "crons": [
     {
