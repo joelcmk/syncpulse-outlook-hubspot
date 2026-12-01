@@ -8,12 +8,16 @@ import {
   ChevronUp,
   ExternalLink,
   Eye,
+  Filter,
   KeyRound,
   Link2,
+  ListChecks,
   Lock,
   Mail,
   Quote,
+  RefreshCw,
   Search,
+  Server,
   ShieldCheck,
 } from "lucide-react";
 
@@ -218,7 +222,7 @@ export default function LandingPage({
 
   return (
     <div className="landing-page">
-      {/* Sticky Header (CTA #1) */}
+      {/* Sticky Header */}
       <header className="landing-sticky-header">
         <div className="landing-sticky-inner">
           <a href="#top" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
@@ -245,146 +249,150 @@ export default function LandingPage({
         </div>
       </header>
 
-      <div id="top" className="landing-shell">
-        {banner && (
-          <div className={`banner banner-${banner.type}`} style={{ marginBottom: 20 }}>
-            <span>{banner.text}</span>
-            <button className="btn btn-sm" onClick={onDismissBanner}>
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {/* Hero Section (CTA #2) */}
-        <section className="landing-hero">
-          <div className="hero-pill">Early Beta · Free during beta</div>
-          <h2 className="hero-title">
-            Outlook to HubSpot sync that stays connected,{" "}
-            <span className="hero-accent">with no add-in.</span>
-          </h2>
-          <p className="hero-subtitle">
-            Server-side sync for shared calendars, recurring events, and cancelled meetings, with hygiene
-            rules and a full audit log.
-          </p>
-
-          <div className="hero-cta-row">
-            {oauthConfigured.hubspot ? (
-              <a className="btn btn-primary btn-lg" href="/api/auth/hubspot/start">
-                <Link2 size={15} /> Connect HubSpot Free
-              </a>
-            ) : (
-              <button className="btn btn-primary btn-lg" disabled>
-                <Link2 size={15} /> HubSpot OAuth (Configure .env)
+      {/* Band 1: White — Hero + Bigger Audit Log Preview */}
+      <div id="top" className="band band-white">
+        <div className="band-inner band-inner-hero">
+          {banner && (
+            <div className={`banner banner-${banner.type}`} style={{ marginBottom: 24 }}>
+              <span>{banner.text}</span>
+              <button className="btn btn-sm" onClick={onDismissBanner}>
+                Dismiss
               </button>
-            )}
-            <a className="btn btn-lg" href="#sample-preview" onClick={scrollToPreview}>
-              <Eye size={15} /> See a sample sync
-            </a>
-          </div>
-
-          <p className="hero-trust-line">
-            No credit card required · Built from 1,545 HubSpot App Marketplace reviews.
-          </p>
-
-          <p className="hero-beta-line">
-            Free during beta while we complete Marketplace verification. Test on a sandbox portal first.{" "}
-            <a href="#faq" onClick={jumpToUnverifiedFaq} className="beta-inline-link">
-              Why?
-            </a>
-          </p>
-        </section>
-
-        {/* Browser-Framed Interactive Sample Sync Preview */}
-        <section
-          id="sample-preview"
-          className={`preview-frame ${previewHighlighted ? "preview-highlight" : ""}`}
-        >
-          <div className="browser-chrome">
-            <div className="browser-dots">
-              <span className="dot red" />
-              <span className="dot amber" />
-              <span className="dot green" />
             </div>
-            <div className="browser-address">
-              <Lock size={11} /> getsyncpulse.app/audit-log
-            </div>
-            <span className="live-pill">Sample data</span>
-          </div>
+          )}
 
-          <div className="preview-bar">
-            <div className="preview-bar-left">
-              <span className="preview-bar-title">Sync Audit Log</span>
+          <section className="landing-hero">
+            <div className="hero-pill">Early Beta · Free during beta</div>
+            <h2 className="hero-title">
+              Outlook to HubSpot sync that stays connected,{" "}
+              <span className="hero-accent">with no add-in.</span>
+            </h2>
+            <p className="hero-subtitle">
+              Server-side sync for shared calendars, recurring events, and cancelled meetings, with hygiene
+              rules and a full audit log.
+            </p>
+
+            <div className="hero-cta-row">
+              {oauthConfigured.hubspot ? (
+                <a className="btn btn-primary btn-lg" href="/api/auth/hubspot/start">
+                  <Link2 size={15} /> Connect HubSpot Free
+                </a>
+              ) : (
+                <button className="btn btn-primary btn-lg" disabled>
+                  <Link2 size={15} /> HubSpot OAuth (Configure .env)
+                </button>
+              )}
+              <a className="btn btn-lg" href="#sample-preview" onClick={scrollToPreview}>
+                <Eye size={15} /> See a sample sync
+              </a>
             </div>
-            <div className="preview-controls">
-              <div className="preview-search">
-                <Search size={13} />
-                <input
-                  type="text"
-                  placeholder="Filter meetings..."
-                  value={previewSearch}
-                  onChange={(e) => setPreviewSearch(e.target.value)}
-                  aria-label="Filter sample audit log"
-                />
+
+            <p className="hero-trust-line">
+              No credit card required · Built from 1,545 HubSpot App Marketplace reviews.
+            </p>
+
+            <p className="hero-beta-line">
+              Free during beta while we complete Marketplace verification. Test on a sandbox portal first.{" "}
+              <a href="#faq" onClick={jumpToUnverifiedFaq} className="beta-inline-link">
+                Why?
+              </a>
+            </p>
+          </section>
+
+          {/* Larger, Roomier Browser-Framed Audit Log */}
+          <section
+            id="sample-preview"
+            className={`preview-frame ${previewHighlighted ? "preview-highlight" : ""}`}
+          >
+            <div className="browser-chrome">
+              <div className="browser-dots">
+                <span className="dot red" />
+                <span className="dot amber" />
+                <span className="dot green" />
               </div>
-              <div className="preview-filter-pills" role="tablist" aria-label="Filter by status">
-                {(
-                  [
-                    ["all", "All (3)"],
-                    ["created", "Created"],
-                    ["cancelled", "Cancelled"],
-                    ["skipped", "Skipped"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={previewFilter === key}
-                    className={`preview-pill ${previewFilter === key ? "active" : ""}`}
-                    onClick={() => setPreviewFilter(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className="browser-address">
+                <Lock size={12} /> getsyncpulse.app/audit-log
               </div>
+              <span className="live-pill">Sample data</span>
             </div>
-          </div>
 
-          <div className="preview-rows">
-            {filteredPreview.length === 0 ? (
-              <div className="preview-empty">No sample events match that filter.</div>
-            ) : (
-              filteredPreview.map((item) => (
-                <div key={item.id} className="preview-row">
-                  <span className={`result-badge ${item.badgeClass}`}>
-                    <span className="result-dot" />
-                    {item.badgeLabel}
-                  </span>
-                  <div>
-                    <div className="preview-row-head">
-                      <strong>{item.title}</strong>
-                      {item.beforeAfter && (
-                        <span className="diff-chip">
-                          <span className="diff-before">{item.beforeAfter.before}</span>
-                          <ArrowRight size={11} />
-                          <span className="diff-after">{item.beforeAfter.after}</span>
-                        </span>
-                      )}
-                    </div>
-                    <span className="preview-detail">{item.detail}</span>
-                  </div>
-                  <div className="preview-meta">
-                    <span className="preview-tag">{item.calendar}</span>
-                    <span className="preview-time">{item.timeAgo}</span>
-                  </div>
+            <div className="preview-bar">
+              <div className="preview-bar-left">
+                <span className="preview-bar-title">Sync Audit Log</span>
+              </div>
+              <div className="preview-controls">
+                <div className="preview-search">
+                  <Search size={14} />
+                  <input
+                    type="text"
+                    placeholder="Filter meetings..."
+                    value={previewSearch}
+                    onChange={(e) => setPreviewSearch(e.target.value)}
+                    aria-label="Filter sample audit log"
+                  />
                 </div>
-              ))
-            )}
-          </div>
-        </section>
+                <div className="preview-filter-pills" role="tablist" aria-label="Filter by status">
+                  {(
+                    [
+                      ["all", "All (3)"],
+                      ["created", "Created"],
+                      ["cancelled", "Cancelled"],
+                      ["skipped", "Skipped"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={previewFilter === key}
+                      className={`preview-pill ${previewFilter === key ? "active" : ""}`}
+                      onClick={() => setPreviewFilter(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
 
-        {/* Features: 3 Hero Differentiators with Real UI Crops + Compact Checklist */}
-        <section id="features" className="landing-section">
+            <div className="preview-rows">
+              {filteredPreview.length === 0 ? (
+                <div className="preview-empty">No sample events match that filter.</div>
+              ) : (
+                filteredPreview.map((item) => (
+                  <div key={item.id} className="preview-row">
+                    <span className={`result-badge ${item.badgeClass}`}>
+                      <span className="result-dot" />
+                      {item.badgeLabel}
+                    </span>
+                    <div>
+                      <div className="preview-row-head">
+                        <strong>{item.title}</strong>
+                        {item.beforeAfter && (
+                          <span className="diff-chip">
+                            <span className="diff-before">{item.beforeAfter.before}</span>
+                            <ArrowRight size={12} />
+                            <span className="diff-after">{item.beforeAfter.after}</span>
+                          </span>
+                        )}
+                      </div>
+                      <span className="preview-detail">{item.detail}</span>
+                    </div>
+                    <div className="preview-meta">
+                      <span className="preview-tag">{item.calendar}</span>
+                      <span className="preview-time">{item.timeAgo}</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* Band 2: Warm Gray — Built for RevOps (Simplified 3 Cards + Checklist) */}
+      <section id="features" className="band band-warm">
+        <div className="band-inner">
           <div className="section-heading">
             <h3>Built for RevOps &amp; Sales teams</h3>
             <p>The three things native Outlook sync gets wrong, solved cleanly.</p>
@@ -392,53 +400,27 @@ export default function LandingPage({
 
           <div className="spotlight-grid">
             <div className="spotlight-card">
-              <div className="mini-ui">
-                <div className="mini-ui-row">
-                  <span className="mini-ui-dot green" />
-                  <strong>Microsoft 365 OAuth</strong>
-                  <span className="mini-ui-tag">Auto-refresh</span>
-                </div>
-                <div className="mini-ui-sub">Mac · Windows · Web · New Outlook</div>
+              <div className="spotlight-icon">
+                <RefreshCw size={22} />
               </div>
               <h4>No Outlook Add-In</h4>
-              <p>
-                Runs 100% server-side on Microsoft Graph. Set it once, close the tab, and stop fighting
-                daily sidebar re-logins.
-              </p>
+              <p>Server-side Microsoft Graph sync across Mac, Windows, Web, and New Outlook.</p>
             </div>
 
             <div className="spotlight-card">
-              <div className="mini-ui">
-                <div className="mini-ui-row">
-                  <span>Exclude domains</span>
-                  <span className="mini-ui-code">mycompany.com</span>
-                </div>
-                <div className="mini-ui-row">
-                  <span>Auto-create contacts</span>
-                  <span className="mini-ui-off">OFF</span>
-                </div>
+              <div className="spotlight-icon">
+                <Filter size={22} />
               </div>
               <h4>CRM Hygiene Controls</h4>
-              <p>
-                Keep internal meetings, OOO blocks, solo reminders, and unknown attendees from polluting
-                HubSpot reports.
-              </p>
+              <p>Exclude internal domains, skip OOO blocks, and stop junk contact creation.</p>
             </div>
 
             <div className="spotlight-card">
-              <div className="mini-ui">
-                <div className="mini-ui-row">
-                  <span className="mini-ui-dot blue" />
-                  <strong>Dry-Run Preview</strong>
-                  <span className="mini-ui-tag">0 CRM writes</span>
-                </div>
-                <div className="mini-ui-sub">Would create 2 · cancel 1 · skip 3</div>
+              <div className="spotlight-icon">
+                <ListChecks size={22} />
               </div>
               <h4>Dry-Run &amp; Audit Log</h4>
-              <p>
-                Preview every change before syncing, and inspect an exact skip reason whenever a meeting
-                doesn&apos;t appear in HubSpot.
-              </p>
+              <p>Preview every change before syncing and see why any meeting was skipped.</p>
             </div>
           </div>
 
@@ -453,14 +435,17 @@ export default function LandingPage({
               ))}
             </ul>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* How It Works + Lower-Friction Email Capture */}
-        <section id="how-it-works" className="landing-section">
+      {/* Band 3: White — How It Works + Email Capture */}
+      <section id="how-it-works" className="band band-white">
+        <div className="band-inner">
           <div className="section-heading">
             <h3>Up and running in 2 minutes</h3>
             <p>Connect once, verify with Dry-Run Preview, then close the tab.</p>
           </div>
+
           <div className="steps-grid">
             <div className="step-card">
               <div className="step-num">1</div>
@@ -513,16 +498,16 @@ export default function LandingPage({
                   </button>
                 </form>
                 <div className="beta-email-microcopy">One setup guide, no spam.</div>
-                {betaState === "error" && (
-                  <span className="beta-email-error">{betaMessage}</span>
-                )}
+                {betaState === "error" && <span className="beta-email-error">{betaMessage}</span>}
               </div>
             )}
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Social Proof: Real HubSpot Marketplace Reviews */}
-        <section className="landing-section social-proof">
+      {/* Band 4: Warm Gray — Real Marketplace Pain Quotes */}
+      <section className="band band-warm">
+        <div className="band-inner">
           <div className="section-heading">
             <h3>The problem, in HubSpot users&apos; own words</h3>
             <p>
@@ -563,21 +548,24 @@ export default function LandingPage({
               </figure>
             ))}
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Two-Column Pricing Section */}
-        <section id="pricing" className="landing-section">
+      {/* Band 5: White — Pricing (Flipped Emphasis to $39 Card) */}
+      <section id="pricing" className="band band-white">
+        <div className="band-inner">
           <div className="section-heading">
             <h3>Simple, transparent pricing</h3>
             <p>Flat per-portal pricing — never billed per seat.</p>
           </div>
           <div className="pricing-grid">
-            <div className="pricing-col pricing-col-featured">
+            <div className="pricing-col">
               <span className="group-label">During Beta</span>
               <div className="pricing-col-price">
                 <span className="price-amount">$0</span>
                 <span className="price-period">/ month</span>
               </div>
+              <div className="price-model-note">Per portal · unlimited users during beta</div>
               <p className="pricing-col-desc">
                 Full access while we complete HubSpot App Marketplace verification.
               </p>
@@ -594,14 +582,18 @@ export default function LandingPage({
               </ul>
             </div>
 
-            <div className="pricing-col">
-              <span className="group-label">After Beta</span>
+            <div className="pricing-col pricing-col-featured">
+              <div className="pricing-badge-row">
+                <span className="group-label">After Beta</span>
+                <span className="popular-pill">Most popular after beta</span>
+              </div>
               <div className="pricing-col-price">
                 <span className="price-amount">$39</span>
                 <span className="price-period">/ portal / mo</span>
               </div>
+              <div className="price-model-note">Flat per portal · unlimited users &amp; calendars</div>
               <p className="pricing-col-desc">
-                One flat rate per HubSpot portal — unlimited calendars and synced meetings.
+                One predictable rate for your whole team — no per-seat surprises.
               </p>
               <ul className="pricing-list">
                 <li>
@@ -616,78 +608,78 @@ export default function LandingPage({
               </ul>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Security Section (Concrete, Plain English) */}
-        <section id="security" className="card security-card landing-section">
-          <div className="security-header">
-            <div className="feature-icon">
-              <ShieldCheck size={18} />
+      {/* Band 6: Warm Gray — 3-Column Security + FAQ */}
+      <section id="security" className="band band-warm">
+        <div className="band-inner">
+          <div className="section-heading">
+            <h3>Security &amp; Data Handling</h3>
+            <p>Clear answers for RevOps and IT security reviews.</p>
+          </div>
+
+          <div className="security-grid">
+            <div className="security-col">
+              <div className="spotlight-icon">
+                <Lock size={20} />
+              </div>
+              <h4>Encryption</h4>
+              <p>HubSpot and Microsoft OAuth tokens are encrypted at rest and never stored in plain text.</p>
             </div>
-            <div>
-              <h3>Security &amp; Data Handling</h3>
-              <p>Clear answers for RevOps and IT security reviews.</p>
+            <div className="security-col">
+              <div className="spotlight-icon">
+                <Server size={20} />
+              </div>
+              <h4>Hosting</h4>
+              <p>Hosted in US-East on Vercel and Neon PostgreSQL, strictly isolated per HubSpot portal.</p>
+            </div>
+            <div className="security-col">
+              <div className="spotlight-icon">
+                <ShieldCheck size={20} />
+              </div>
+              <h4>Retention &amp; Read-Only</h4>
+              <p>Never edits Outlook events; keeps the last 200 log entries with 1-click clear or disconnect.</p>
             </div>
           </div>
-          <div className="security-points">
-            <div>
-              <CheckCircle2 size={15} color="#15803d" />
-              <span>
-                <strong>What is encrypted:</strong> HubSpot and Microsoft OAuth access and refresh tokens are
-                encrypted at rest (never stored in plain text).
-              </span>
-            </div>
-            <div>
-              <CheckCircle2 size={15} color="#15803d" />
-              <span>
-                <strong>Where data is hosted:</strong> US-East cloud infrastructure on Vercel and Neon
-                PostgreSQL, strictly isolated per HubSpot portal.
-              </span>
-            </div>
-            <div>
-              <CheckCircle2 size={15} color="#15803d" />
-              <span>
-                <strong>Retention &amp; read-only access:</strong> SyncPulse never edits Outlook events;
-                sync logs retain the latest 200 entries per portal and can be cleared or disconnected in 1
-                click.
-              </span>
-            </div>
-          </div>
-          <div className="security-docs-link">
+
+          <div className="security-docs-center">
             <a href="/docs#security" target="_blank" rel="noreferrer">
               Read technical security &amp; OAuth scope documentation →
             </a>
           </div>
-        </section>
 
-        {/* FAQ Accordion (First two open by default) */}
-        <section id="faq" className="landing-section">
-          <div className="section-heading">
-            <h3>Frequently asked questions</h3>
+          {/* FAQ Accordion */}
+          <div id="faq" className="faq-block">
+            <div className="section-heading">
+              <h3>Frequently asked questions</h3>
+            </div>
+            <div className="faq-accordion">
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaqs.has(idx);
+                return (
+                  <div key={item.q} className="faq-item">
+                    <button
+                      type="button"
+                      className="faq-trigger"
+                      onClick={() => toggleFaq(idx)}
+                      aria-expanded={isOpen}
+                    >
+                      <span>{item.q}</span>
+                      {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    </button>
+                    {isOpen && <p className="faq-answer">{item.a}</p>}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="faq-accordion">
-            {FAQ_ITEMS.map((item, idx) => {
-              const isOpen = openFaqs.has(idx);
-              return (
-                <div key={item.q} className="faq-item">
-                  <button
-                    type="button"
-                    className="faq-trigger"
-                    onClick={() => toggleFaq(idx)}
-                    aria-expanded={isOpen}
-                  >
-                    <span>{item.q}</span>
-                    {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  </button>
-                  {isOpen && <p className="faq-answer">{item.a}</p>}
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Final CTA (CTA #3) */}
-        <section className="final-cta-card">
+      {/* Band 7: Solid Navy Final CTA */}
+      <section className="band band-navy">
+        <div className="band-inner final-cta-navy">
           <h3>Ready to stop babysitting Outlook sync?</h3>
           <p>Test free on a sandbox or live HubSpot portal in under 2 minutes.</p>
           <div className="hero-cta-row">
@@ -700,44 +692,67 @@ export default function LandingPage({
                 <Link2 size={15} /> HubSpot OAuth (Configure .env)
               </button>
             )}
-            <a className="btn btn-lg" href="#sample-preview" onClick={scrollToPreview}>
+            <a className="btn btn-navy-ghost btn-lg" href="#sample-preview" onClick={scrollToPreview}>
               <Eye size={15} /> See a sample sync
             </a>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Local Dev Fallback — strictly localhost only, never ships to production */}
-        {showLocalDevFallback && (
-          <section className="card" style={{ marginTop: 24 }}>
-            <div className="card-header" style={{ marginBottom: 10 }}>
+      {/* Local Dev Fallback — strictly localhost only */}
+      {showLocalDevFallback && (
+        <div className="band band-white">
+          <div className="band-inner" style={{ paddingTop: 24, paddingBottom: 0 }}>
+            <section className="card">
+              <div className="card-header" style={{ marginBottom: 10 }}>
+                <div>
+                  <h4 className="card-title">
+                    <Lock size={15} /> Localhost Development Fallback
+                  </h4>
+                  <p className="card-sub">Only rendered on localhost — connect with a Private App token.</p>
+                </div>
+              </div>
+              <form onSubmit={onConnectToken}>
+                <div className="input-group">
+                  <input
+                    className="input"
+                    type="password"
+                    placeholder="pat-na1-... (Private App Access Token)"
+                    value={hsToken}
+                    onChange={(e) => onHsTokenChange(e.target.value)}
+                  />
+                  <button className="btn btn-dark" type="submit" disabled={busy !== null || !hsToken.trim()}>
+                    <KeyRound size={14} /> {busy === "hs-connect" ? "Verifying..." : "Connect"}
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Column B2B Footer */}
+      <footer className="band band-white footer-band">
+        <div className="band-inner footer-grid">
+          <div className="footer-brand-col">
+            <div className="brand">
+              <div className="brand-icon">
+                <Calendar size={18} />
+              </div>
               <div>
-                <h4 className="card-title">
-                  <Lock size={15} /> Localhost Development Fallback
-                </h4>
-                <p className="card-sub">Only rendered on localhost — connect with a Private App token.</p>
+                <h1>SyncPulse</h1>
+                <p>Outlook Calendar ↔ HubSpot</p>
               </div>
             </div>
-            <form onSubmit={onConnectToken}>
-              <div className="input-group">
-                <input
-                  className="input"
-                  type="password"
-                  placeholder="pat-na1-... (Private App Access Token)"
-                  value={hsToken}
-                  onChange={(e) => onHsTokenChange(e.target.value)}
-                />
-                <button className="btn btn-dark" type="submit" disabled={busy !== null || !hsToken.trim()}>
-                  <KeyRound size={14} /> {busy === "hs-connect" ? "Verifying..." : "Connect"}
-                </button>
-              </div>
-            </form>
-          </section>
-        )}
+            <p className="footer-tagline">
+              Server-side Outlook Calendar sync with CRM hygiene rules and a full audit log.
+            </p>
+          </div>
 
-        {/* B2B Footer */}
-        <footer className="landing-footer">
-          <span>© {new Date().getFullYear()} SyncPulse — Outlook Calendar ↔ HubSpot</span>
-          <div className="landing-footer-links">
+          <div className="footer-col">
+            <h5>Product</h5>
+            <a href="#features">Features</a>
+            <a href="#pricing">Pricing</a>
             <a href="/docs" target="_blank" rel="noreferrer">
               Docs
             </a>
@@ -747,16 +762,33 @@ export default function LandingPage({
             <a href="/api/health" target="_blank" rel="noreferrer">
               Status
             </a>
-            <a href="mailto:support@getsyncpulse.app">support@getsyncpulse.app</a>
+          </div>
+
+          <div className="footer-col">
+            <h5>Legal</h5>
             <a href="/privacy" target="_blank" rel="noreferrer">
-              Privacy
+              Privacy Policy
             </a>
             <a href="/terms" target="_blank" rel="noreferrer">
-              Terms
+              Terms of Service
+            </a>
+            <a href="/docs#security" target="_blank" rel="noreferrer">
+              Security &amp; Scopes
             </a>
           </div>
-        </footer>
-      </div>
+
+          <div className="footer-col">
+            <h5>Contact</h5>
+            <a href="mailto:support@getsyncpulse.app">support@getsyncpulse.app</a>
+            <a href="#how-it-works">Get Beta Access</a>
+            <a href="#faq">FAQ</a>
+          </div>
+        </div>
+        <div className="band-inner footer-bottom">
+          <span>© {new Date().getFullYear()} SyncPulse. All rights reserved.</span>
+          <span>Hosted in US-East · Read-only Outlook sync</span>
+        </div>
+      </footer>
     </div>
   );
 }
