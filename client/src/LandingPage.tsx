@@ -306,7 +306,7 @@ export default function LandingPage({
               <span className="dot green" />
             </div>
             <div className="browser-address">
-              <Lock size={11} /> syncpulse-outlook-hubspot.vercel.app/audit-log
+              <Lock size={11} /> getsyncpulse.app/audit-log
             </div>
             <span className="live-pill">Sample data</span>
           </div>
@@ -747,7 +747,7 @@ export default function LandingPage({
             <a href="/api/health" target="_blank" rel="noreferrer">
               Status
             </a>
-            <a href="mailto:support@syncpulse.app">support@syncpulse.app</a>
+            <a href="mailto:support@getsyncpulse.app">support@getsyncpulse.app</a>
             <a href="/privacy" target="_blank" rel="noreferrer">
               Privacy
             </a>

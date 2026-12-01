@@ -262,7 +262,7 @@ app.get("/docs", (_req, res) => {
 </ul>
 
 <h2 id="support">Support</h2>
-<p>Email <a href="mailto:support@syncpulse.app">support@syncpulse.app</a>. Service status: <a href="/api/health">/api/health</a>.</p>
+<p>Email <a href="mailto:support@getsyncpulse.app">support@getsyncpulse.app</a>. Service status: <a href="/api/health">/api/health</a>.</p>
 </body></html>`);
 });
 

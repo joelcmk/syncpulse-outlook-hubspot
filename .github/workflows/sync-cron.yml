@@ -16,5 +16,5 @@ jobs:
         run: |
           curl -sS --fail-with-body \
             -H "Authorization: Bearer ${CRON_SECRET}" \
-            "https://syncpulse-outlook-hubspot.vercel.app/api/cron/sync"
+            "https://getsyncpulse.app/api/cron/sync"
           echo ""
