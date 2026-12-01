@@ -20,6 +20,7 @@ import {
   Server,
   ShieldCheck,
 } from "lucide-react";
+import PulseLogo from "./PulseLogo";
 
 interface LandingPageProps {
   oauthConfigured: { hubspot: boolean; microsoft: boolean };
@@ -153,11 +154,11 @@ const COMPACT_FEATURES = [
 const FAQ_ITEMS = [
   {
     q: "Why does HubSpot show an 'unverified app' prompt?",
-    a: "HubSpot shows a confirmation screen (asking you to type 'I accept the risk') for every new OAuth app until it reaches 3 active installs and completes Marketplace review. You can safely test SyncPulse on a free HubSpot CRM portal or sandbox first.",
+    a: "This is normal for every new HubSpot app. HubSpot shows this confirmation until an app has 3 active installs and completes Marketplace review. You can safely test SyncPulse on a free CRM portal or sandbox first.",
   },
   {
     q: "Will this create junk contacts in HubSpot?",
-    a: "Only if you turn Auto-Create Contacts on. By default it's off, internal domains are excluded, and solo or all-day OOO blocks are skipped so your CRM stays clean.",
+    a: "Only if you turn Auto-Create Contacts on. By default it's off, and your company's email domain is excluded, so coworkers never become contacts. Meetings with no external attendees and all-day out-of-office blocks are skipped too, so your CRM stays clean.",
   },
   {
     q: "Does SyncPulse ever modify or delete my Outlook calendar?",
@@ -179,7 +180,7 @@ export default function LandingPage({
   onConnectToken,
   busy,
 }: LandingPageProps) {
-  const [openFaqs, setOpenFaqs] = useState<Set<number>>(() => new Set([0, 1]));
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [previewHighlighted, setPreviewHighlighted] = useState(false);
   const [previewFilter, setPreviewFilter] = useState<PreviewFilter>("all");
   const [previewSearch, setPreviewSearch] = useState("");
@@ -217,18 +218,13 @@ export default function LandingPage({
 
   function jumpToUnverifiedFaq(e: React.MouseEvent<HTMLAnchorElement>) {
     e.preventDefault();
-    setOpenFaqs((prev) => new Set(prev).add(0));
+    setOpenFaq(0);
     const el = document.getElementById("faq");
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function toggleFaq(idx: number) {
-    setOpenFaqs((prev) => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
-      return next;
-    });
+    setOpenFaq((prev) => (prev === idx ? null : idx));
   }
 
   async function handleBetaSignup(e: React.FormEvent) {
@@ -260,15 +256,7 @@ export default function LandingPage({
         <div className="landing-sticky-inner">
           <a href="#top" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
             <div className="brand-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M2.5 13h4.5l2.2-6.5 3.6 13 2.7-8.5 1.8 2h4.2"
-                  stroke="#ffffff"
-                  strokeWidth="2.3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <PulseLogo size={32} />
             </div>
             <div>
               <h1>SyncPulse</h1>
@@ -643,13 +631,13 @@ export default function LandingPage({
                     title="View on HubSpot App Marketplace"
                   >
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <circle cx="12" cy="12" r="4" stroke="#E8502E" strokeWidth="2.2" />
-                      <circle cx="19" cy="6" r="2.2" fill="#E8502E" />
-                      <circle cx="5.5" cy="18" r="2.2" fill="#E8502E" />
-                      <circle cx="19" cy="18" r="2.2" fill="#E8502E" />
+                      <circle cx="12" cy="12" r="4" stroke="#e0472f" strokeWidth="2.2" />
+                      <circle cx="19" cy="6" r="2.2" fill="#e0472f" />
+                      <circle cx="5.5" cy="18" r="2.2" fill="#e0472f" />
+                      <circle cx="19" cy="18" r="2.2" fill="#e0472f" />
                       <path
                         d="M14.8 9.2L17.4 7.3M9.2 14.8L7.1 16.6M14.8 14.8L17.4 16.6"
-                        stroke="#E8502E"
+                        stroke="#e0472f"
                         strokeWidth="2"
                         strokeLinecap="round"
                       />
@@ -739,33 +727,81 @@ export default function LandingPage({
       {/* Band 6: Warm Gray — 3-Column Security + FAQ */}
       <section id="security" className="band band-warm">
         <div className="band-inner">
-          <div className="section-heading">
+          <div className="section-heading security-heading">
+            <span className="security-eyebrow">Security</span>
             <h3>Security &amp; Data Handling</h3>
             <p>Clear answers for RevOps and IT security reviews.</p>
           </div>
 
           <div className="security-grid">
             <div className="security-col">
-              <div className="spotlight-icon">
-                <Lock size={20} />
+              <div className="spotlight-icon security-icon">
+                <Lock size={20} strokeWidth={2.25} />
               </div>
               <h4>Encryption</h4>
-              <p>HubSpot and Microsoft OAuth tokens are encrypted at rest and never stored in plain text.</p>
+              <ul className="security-list">
+                <li>
+                  <strong>AES-256 at rest</strong>, TLS 1.2+ in transit.
+                </li>
+                <li>
+                  <strong>Tokens never logged</strong> in plain text.
+                </li>
+                <li>
+                  <strong>Signed, HttpOnly sessions</strong> enforced.
+                </li>
+              </ul>
+              <div className="security-card-footer">
+                <span className="security-tag">No email bodies</span>
+              </div>
             </div>
             <div className="security-col">
-              <div className="spotlight-icon">
-                <Server size={20} />
+              <div className="spotlight-icon security-icon">
+                <Server size={20} strokeWidth={2.25} />
               </div>
               <h4>Hosting</h4>
-              <p>Hosted in US-East on Vercel and Neon PostgreSQL, strictly isolated per HubSpot portal.</p>
+              <ul className="security-list">
+                <li>
+                  <strong>US-East</strong> on Vercel + Neon Postgres.
+                </li>
+                <li>
+                  <strong>Data isolated</strong> per HubSpot portal.
+                </li>
+                <li>
+                  <strong>No shared credentials</strong> across portals.
+                </li>
+              </ul>
+              <div className="security-card-footer">
+                <span className="security-tag">Per-portal isolation</span>
+              </div>
             </div>
             <div className="security-col">
-              <div className="spotlight-icon">
-                <ShieldCheck size={20} />
+              <div className="spotlight-icon security-icon">
+                <ShieldCheck size={20} strokeWidth={2.25} />
               </div>
               <h4>Retention &amp; Read-Only</h4>
-              <p>Never edits Outlook events; keeps the last 200 log entries with 1-click clear or disconnect.</p>
+              <ul className="security-list">
+                <li>
+                  <strong>Read-only</strong> on Outlook.
+                </li>
+                <li>
+                  <strong>Logs hold metadata only:</strong> last 200 entries.
+                </li>
+                <li>
+                  <strong>One-click clear</strong> or disconnect anytime.
+                </li>
+              </ul>
+              <div className="security-card-footer">
+                <span className="security-tag">One-click disconnect</span>
+              </div>
             </div>
+          </div>
+
+          <div className="security-scope-note">
+            <ShieldCheck size={16} aria-hidden="true" />
+            <span>
+              <strong>Minimum Outlook scope:</strong> <code>Calendars.Read.</code> No email
+              bodies stored.
+            </span>
           </div>
 
           <div className="security-docs-center">
@@ -776,27 +812,34 @@ export default function LandingPage({
 
           {/* FAQ Accordion */}
           <div id="faq" className="faq-block">
-            <div className="section-heading">
+            <div className="section-heading faq-heading">
               <h3>Frequently asked questions</h3>
+              <p>Everything to know before you connect Outlook.</p>
             </div>
             <div className="faq-accordion">
               {FAQ_ITEMS.map((item, idx) => {
-                const isOpen = openFaqs.has(idx);
+                const isOpen = openFaq === idx;
                 return (
-                  <div key={item.q} className="faq-item">
+                  <div key={item.q} className={`faq-item${isOpen ? " is-open" : ""}`}>
                     <button
                       type="button"
                       className="faq-trigger"
                       onClick={() => toggleFaq(idx)}
                       aria-expanded={isOpen}
                     >
-                      <span>{item.q}</span>
-                      {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                      <span className="faq-question">{item.q}</span>
+                      <span className="faq-chevron" aria-hidden="true">
+                        {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                      </span>
                     </button>
                     {isOpen && <p className="faq-answer">{item.a}</p>}
                   </div>
                 );
               })}
+              <div className="faq-support">
+                Still have a question?{" "}
+                <a href="mailto:support@getsyncpulse.app">Contact support</a>.
+              </div>
             </div>
           </div>
         </div>
@@ -862,15 +905,7 @@ export default function LandingPage({
           <div className="footer-brand-col">
             <div className="brand">
               <div className="brand-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M2.5 13h4.5l2.2-6.5 3.6 13 2.7-8.5 1.8 2h4.2"
-                    stroke="#ffffff"
-                    strokeWidth="2.3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <PulseLogo size={32} />
               </div>
               <div>
                 <h1>SyncPulse</h1>

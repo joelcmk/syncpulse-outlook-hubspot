@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import CalendarView from "./CalendarView";
 import LandingPage from "./LandingPage";
+import PulseLogo from "./PulseLogo";
 
 interface OutlookCalendarInfo {
   id: string;
@@ -135,20 +136,6 @@ function formatRelativeTime(iso?: string | null): string {
   if (diffHr < 24) return `${diffHr} ${diffHr === 1 ? "hour" : "hours"} ago`;
   const diffDays = Math.floor(diffHr / 24);
   return `${diffDays} ${diffDays === 1 ? "day" : "days"} ago`;
-}
-
-function PulseLogo({ size = 20 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M2.5 13h4.5l2.2-6.5 3.6 13 2.7-8.5 1.8 2h4.2"
-        stroke="#ffffff"
-        strokeWidth="2.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 }
 
 export default function App() {
@@ -409,7 +396,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <div className="brand-icon">
-            <PulseLogo size={21} />
+            <PulseLogo size={32} />
           </div>
           <div>
             <h1>SyncPulse for Outlook + HubSpot</h1>
@@ -638,7 +625,7 @@ export default function App() {
           <div className="card-header">
             <div>
               <h2 className="card-title">
-                <ShieldCheck size={17} color="#e8502e" /> HubSpot Portal
+                <ShieldCheck size={17} color="#e0472f" /> HubSpot Portal
               </h2>
               <p className="card-sub">Connect your Developer Test Account via Private App Token or OAuth</p>
             </div>
