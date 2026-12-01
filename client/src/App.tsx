@@ -638,7 +638,7 @@ export default function App() {
           <div className="card-header">
             <div>
               <h2 className="card-title">
-                <ShieldCheck size={17} color="#ff7a59" /> HubSpot Portal
+                <ShieldCheck size={17} color="#e8502e" /> HubSpot Portal
               </h2>
               <p className="card-sub">Connect your Developer Test Account via Private App Token or OAuth</p>
             </div>

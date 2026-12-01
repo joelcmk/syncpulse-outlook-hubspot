@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import {
+  Activity,
   ArrowRight,
-  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   ExternalLink,
   Eye,
   Filter,
@@ -14,7 +15,6 @@ import {
   ListChecks,
   Lock,
   Mail,
-  Quote,
   RefreshCw,
   Search,
   Server,
@@ -87,6 +87,8 @@ const MARKETPLACE_PAIN_QUOTES = [
   {
     quote: "It always disconnects and never lets you know it's not connected.",
     author: "Barkley, R.",
+    initials: "RB",
+    avatarClass: "quote-avatar-slate",
     rating: 1,
     date: "2025",
     fix: "Health alerts + server-side sync",
@@ -94,6 +96,8 @@ const MARKETPLACE_PAIN_QUOTES = [
   {
     quote: "It's not syncing all calendar items and nobody from our team can figure out why.",
     author: "Zautcke, N.",
+    initials: "NZ",
+    avatarClass: "quote-avatar-teal",
     rating: 1,
     date: "2025",
     fix: "Audit log explains every skip",
@@ -102,9 +106,38 @@ const MARKETPLACE_PAIN_QUOTES = [
     quote:
       'Having to re-login every single day is annoying. Generating "leads" that are just internal emails is frustrating.',
     author: "Totten, M.",
+    initials: "MT",
+    avatarClass: "quote-avatar-indigo",
     rating: 2,
     date: "2025",
     fix: "No add-in + excluded domains",
+  },
+];
+
+const DRY_RUN_PREVIEW_ITEMS = [
+  {
+    id: "dr-1",
+    action: "Will Create",
+    badgeClass: "result-created",
+    title: "Q3 Renewal Review — Northstar",
+    detail: "Matches kim@northstar.io → Northstar Logistics · Open Deal ($48k)",
+    rule: "Deal & owner mapped",
+  },
+  {
+    id: "dr-2",
+    action: "Will Cancel",
+    badgeClass: "result-cancelled",
+    title: "Pricing Walkthrough (Rescheduled)",
+    detail: "Removed in Outlook Shared Sales Calendar → updates HubSpot #439104",
+    rule: "Cancellation sync",
+  },
+  {
+    id: "dr-3",
+    action: "Will Skip",
+    badgeClass: "result-skipped",
+    title: "Alex OOO — Dental Appointment",
+    detail: "0 external attendees · all-day/solo block excluded from CRM",
+    rule: "Hygiene rule",
   },
 ];
 
@@ -475,6 +508,69 @@ export default function LandingPage({
             </div>
           </div>
 
+          {/* Second Product Visual: Cropped Health & Dry-Run Preview */}
+          <div className="secondary-visual-frame" aria-label="Health and Dry-Run Preview product preview">
+            <div className="secondary-visual-header">
+              <div className="secondary-visual-title">
+                <Activity size={15} className="secondary-visual-icon" />
+                <span>Health &amp; Dry-Run Preview</span>
+                <span className="dryrun-mode-pill">Dry-Run Mode · 0 CRM writes</span>
+              </div>
+              <span className="dryrun-autosync-pill">
+                <Clock size={12} /> Auto-Sync Active (5m)
+              </span>
+            </div>
+
+            <div className="secondary-health-strip">
+              <div className="secondary-health-card">
+                <span className="secondary-health-label">HubSpot Portal</span>
+                <div className="secondary-health-val">
+                  <span className="stat-dot dot-green" />
+                  <strong>Healthy</strong>
+                </div>
+                <span className="secondary-health-sub">OAuth token auto-refreshed · 1m ago</span>
+              </div>
+              <div className="secondary-health-card">
+                <span className="secondary-health-label">Microsoft 365</span>
+                <div className="secondary-health-val">
+                  <span className="stat-dot dot-green" />
+                  <strong>Healthy</strong>
+                </div>
+                <span className="secondary-health-sub">Read-only · 3 shared calendars</span>
+              </div>
+              <div className="secondary-health-card">
+                <span className="secondary-health-label">Dry-Run Result</span>
+                <div className="secondary-health-val">
+                  <strong>2 sync · 1 skip</strong>
+                </div>
+                <span className="secondary-health-sub">0 errors · Auto-create contacts OFF</span>
+              </div>
+            </div>
+
+            <div className="secondary-dryrun-list">
+              {DRY_RUN_PREVIEW_ITEMS.map((item) => (
+                <div key={item.id} className="secondary-dryrun-row">
+                  <span className={`result-badge result-badge-sm ${item.badgeClass}`}>
+                    <span className="result-dot" />
+                    {item.action}
+                  </span>
+                  <div className="secondary-dryrun-body">
+                    <strong>{item.title}</strong>
+                    <span>{item.detail}</span>
+                  </div>
+                  <span className="preview-tag">{item.rule}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="secondary-visual-footer">
+              <span>Preview verifies every rule before a single HubSpot record is touched.</span>
+              <span className="dryrun-passed-pill">
+                <CheckCircle2 size={13} /> Ready for background sync
+              </span>
+            </div>
+          </div>
+
           <div className="mid-cta-strip">
             <div>
               <strong>Not ready to connect OAuth today?</strong>
@@ -534,21 +630,42 @@ export default function LandingPage({
           <div className="quote-grid">
             {MARKETPLACE_PAIN_QUOTES.map((q) => (
               <figure key={q.author} className="quote-card">
-                <Quote size={15} className="quote-icon" />
-                <blockquote>&ldquo;{q.quote}&rdquo;</blockquote>
-                <figcaption>
-                  <span className="quote-author">
-                    {q.author} · {"★".repeat(q.rating)}
-                    <span className="quote-stars-muted">{"★".repeat(5 - q.rating)}</span> · {q.date}
-                  </span>
+                <div className="quote-card-top">
+                  <div className="quote-stars" aria-label={`${q.rating} out of 5 stars`}>
+                    <span className="quote-stars-filled">{"★".repeat(q.rating)}</span>
+                    <span className="quote-stars-muted">{"★".repeat(5 - q.rating)}</span>
+                  </div>
                   <a
                     href={MARKETPLACE_REVIEWS_URL}
                     target="_blank"
                     rel="noreferrer"
-                    className="quote-source"
+                    className="quote-platform-badge"
+                    title="View on HubSpot App Marketplace"
                   >
-                    HubSpot App Marketplace ↗
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4" stroke="#E8502E" strokeWidth="2.2" />
+                      <circle cx="19" cy="6" r="2.2" fill="#E8502E" />
+                      <circle cx="5.5" cy="18" r="2.2" fill="#E8502E" />
+                      <circle cx="19" cy="18" r="2.2" fill="#E8502E" />
+                      <path
+                        d="M14.8 9.2L17.4 7.3M9.2 14.8L7.1 16.6M14.8 14.8L17.4 16.6"
+                        stroke="#E8502E"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span>HubSpot Marketplace</span>
                   </a>
+                </div>
+                <blockquote>&ldquo;{q.quote}&rdquo;</blockquote>
+                <figcaption className="quote-author-row">
+                  <div className={`quote-avatar ${q.avatarClass}`} aria-hidden="true">
+                    {q.initials}
+                  </div>
+                  <div className="quote-author-meta">
+                    <span className="quote-author">{q.author}</span>
+                    <span className="quote-meta-sub">Verified Marketplace review · {q.date}</span>
+                  </div>
                 </figcaption>
                 <div className="quote-solved">
                   <CheckCircle2 size={13} /> Fix: {q.fix}
@@ -745,7 +862,15 @@ export default function LandingPage({
           <div className="footer-brand-col">
             <div className="brand">
               <div className="brand-icon">
-                <Calendar size={18} />
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M2.5 13h4.5l2.2-6.5 3.6 13 2.7-8.5 1.8 2h4.2"
+                    stroke="#ffffff"
+                    strokeWidth="2.3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </div>
               <div>
                 <h1>SyncPulse</h1>
