@@ -254,6 +254,13 @@ app.get("/docs", (_req, res) => {
 <h2 id="unverified">Why HubSpot shows an "unverified app" prompt</h2>
 <p>HubSpot shows this screen for every new OAuth app until it has 3 active installs and passes App Marketplace review. You'll be asked to type "I accept the risk" to continue. Testing on a free HubSpot CRM portal or sandbox first is a safe way to evaluate SyncPulse.</p>
 
+<h2 id="changelog">Changelog</h2>
+<ul>
+  <li><strong>v0.3 (Beta)</strong> — Added Company, open Deal, and Owner mapping; 5-minute background sync; deduplicated audit log; multi-tenant PostgreSQL storage with AES-256-GCM encryption.</li>
+  <li><strong>v0.2</strong> — Added deleted Outlook event detection, Dry-Run Preview, and shared calendar selector.</li>
+  <li><strong>v0.1</strong> — Initial server-side Microsoft Graph + HubSpot CRM v3 meeting sync.</li>
+</ul>
+
 <h2 id="support">Support</h2>
 <p>Email <a href="mailto:support@syncpulse.app">support@syncpulse.app</a>. Service status: <a href="/api/health">/api/health</a>.</p>
 </body></html>`);
