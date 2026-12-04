@@ -47,16 +47,27 @@ interface CalendarInfo {
   ownerEmail?: string;
 }
 
+export interface CalendarViewCounts {
+  total: number;
+  synced: number;
+  pending: number;
+  skipped: number;
+  cancelled: number;
+}
+
 interface CalendarViewProps {
   hubspotConnected: boolean;
   hubspotPortalId?: number;
   hubspotUiDomain?: string;
   microsoftConnected: boolean;
+  microsoftMode?: "oauth" | "demo";
   microsoftOAuthConfigured: boolean;
   syncVersion: number;
   busy: string | null;
   onRunSync: (dryRun: boolean) => Promise<void>;
+  onRequestLiveSync: () => void;
   onEnableDemo: () => Promise<void>;
+  onCountsChange?: (counts: CalendarViewCounts) => void;
 }
 
 const CAL_COLORS = ["#0284c7", "#7c3aed", "#0d9488", "#d97706", "#db2777"];
@@ -89,11 +100,14 @@ export default function CalendarView({
   hubspotPortalId,
   hubspotUiDomain,
   microsoftConnected,
+  microsoftMode,
   microsoftOAuthConfigured,
   syncVersion,
   busy,
   onRunSync,
+  onRequestLiveSync,
   onEnableDemo,
+  onCountsChange,
 }: CalendarViewProps) {
   const [events, setEvents] = useState<EnrichedCalendarEvent[]>([]);
   const [calendars, setCalendars] = useState<CalendarInfo[]>([]);
@@ -166,14 +180,30 @@ export default function CalendarView({
     [events, selectedEventId]
   );
 
-  const counts = useMemo(() => {
+  const counts = useMemo<CalendarViewCounts>(() => {
     return {
       total: events.length,
       synced: events.filter((e) => e.syncStatus === "synced").length,
       pending: events.filter((e) => e.syncStatus === "pending").length,
-      skipped: events.filter((e) => e.syncStatus === "skipped" || e.syncStatus === "cancelled").length,
+      skipped: events.filter((e) => e.syncStatus === "skipped").length,
+      cancelled: events.filter((e) => e.syncStatus === "cancelled").length,
     };
   }, [events]);
+
+  useEffect(() => {
+    onCountsChange?.(counts);
+  }, [counts, onCountsChange]);
+
+  const [userClosedInspector, setUserClosedInspector] = useState(false);
+  useEffect(() => {
+    if (userClosedInspector || selectedEventId || events.length === 0) return;
+    const nowMs = Date.now();
+    const sorted = [...events].sort(
+      (a, b) => parseEventDate(a.start.dateTime).getTime() - parseEventDate(b.start.dateTime).getTime()
+    );
+    const upcoming = sorted.find((e) => parseEventDate(e.start.dateTime).getTime() >= nowMs) || sorted[0];
+    if (upcoming) setSelectedEventId(upcoming.id);
+  }, [events, selectedEventId, userClosedInspector]);
 
   function navigate(dir: -1 | 1) {
     const next = new Date(anchorDate);
@@ -240,32 +270,187 @@ export default function CalendarView({
   };
 
   if (!microsoftConnected) {
+    // Compute current Monday–Friday range so the preview calendar shows real week context
+    const today = new Date();
+    const dow = today.getDay(); // 0 = Sun, 1 = Mon ...
+    const mondayOffset = dow === 0 ? -6 : 1 - dow;
+    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + mondayOffset);
+    const friday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 4);
+    const fmtShort = (d: Date) => d.toLocaleDateString([], { month: "short", day: "numeric" });
+    const previewWeekLabel = `Week of ${fmtShort(monday)} – ${fmtShort(friday)}`;
+    const dayDateNum = (offset: number) =>
+      new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + offset).getDate();
+
+    const previewDays = [
+      {
+        day: "MON",
+        dateNum: dayDateNum(0),
+        events: [
+          {
+            time: "10:00",
+            title: "Enterprise Demo",
+            reason: "To Deal: Acme Corp",
+            badge: "Syncs",
+            tone: "sync",
+          },
+        ],
+      },
+      {
+        day: "TUE",
+        dateNum: dayDateNum(1),
+        events: [
+          {
+            time: "09:30",
+            title: "Internal Team Standup",
+            reason: "Skipped: Internal filter.",
+            badge: "Skipped",
+            tone: "skip",
+          },
+          {
+            time: "14:00",
+            title: "Weekly Onboarding Sync",
+            reason: "To Contact: Sarah Chen · Recurring",
+            badge: "Syncs",
+            tone: "sync",
+          },
+        ],
+      },
+      {
+        day: "WED",
+        dateNum: dayDateNum(2),
+        events: [
+          {
+            time: "11:00",
+            title: "Pricing Walkthrough",
+            reason: "Will update HubSpot to Canceled · Deal: Northstar",
+            badge: "Syncs as Canceled",
+            tone: "cancel",
+          },
+        ],
+      },
+      {
+        day: "THU",
+        dateNum: dayDateNum(3),
+        events: [
+          {
+            time: "15:30",
+            title: "Q4 Renewal",
+            reason: "To Deal: Vertex Cloud · Shared",
+            badge: "Syncs",
+            tone: "sync",
+          },
+        ],
+      },
+      {
+        day: "FRI",
+        dateNum: dayDateNum(4),
+        events: [
+          {
+            time: "All day",
+            title: "Out of Office",
+            reason: "Skipped: All-day OOO filter.",
+            badge: "Skipped",
+            tone: "skip",
+          },
+        ],
+      },
+    ];
+
     return (
-      <section className="card cal-empty-inline">
-        <div className="cal-empty-header">
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
-              Your synced Outlook calendar will appear here
-            </div>
-            <p style={{ margin: "3px 0 0", fontSize: 13, color: "#475569" }}>
-              Connect Outlook above to load your Primary &amp; Shared calendars, or preview with sample
-              meetings first.
+      <section id="outlook-connect-card" className="card cal-onboard" aria-labelledby="cal-onboard-title">
+        <div className="cal-onboard-top">
+          <div className="cal-onboard-copy">
+            <h2 id="cal-onboard-title" className="cal-onboard-title">
+              Connect Microsoft 365 to load your Outlook calendars
+            </h2>
+            <p className="cal-onboard-desc">
+              SyncPulse reads your selected Primary and Shared calendars and lets you verify every meeting with
+              Dry-Run Preview before writing anything to HubSpot.
             </p>
+            <div className="cal-onboard-trust">
+              <span>Read-only (Calendars.Read)</span>
+              <span aria-hidden="true">·</span>
+              <span>No Outlook add-in</span>
+              <span aria-hidden="true">·</span>
+              <span>Auto-create contacts OFF by default</span>
+            </div>
           </div>
-          <button className="btn" onClick={onEnableDemo} disabled={busy !== null}>
-            Preview with sample events
-          </button>
+
+          <div className="cal-onboard-actions">
+            {microsoftOAuthConfigured ? (
+              <a className="btn btn-primary" href="/api/auth/microsoft/start">
+                Connect Microsoft 365
+              </a>
+            ) : null}
+            <button className="btn" onClick={onEnableDemo} disabled={busy !== null}>
+              See demo with sample data
+            </button>
+          </div>
         </div>
 
-        {/* Clean, unobstructed 5-day calendar skeleton preview */}
-        <div className="cal-skeleton-grid" aria-hidden="true">
-          {["MON", "TUE", "WED", "THU", "FRI"].map((day, idx) => (
-            <div key={day} className="cal-skeleton-col">
-              <div className="cal-skeleton-day">{day}</div>
-              <div className="cal-skeleton-event" style={{ marginTop: idx % 2 === 0 ? 10 : 38 }} />
-              {idx % 2 === 1 && <div className="cal-skeleton-event short" />}
+        {/* Example calendar & filter chips + week context + unified 3-state preview */}
+        <div className="cal-preview-wrap" aria-label="Example of how Outlook meetings appear once connected">
+          <div className="cal-preview-chips" aria-label="Example calendar selection and active filters">
+            <span className="cal-preview-chip">Example Primary: you@company.com</span>
+            <span className="cal-preview-chip">Example Shared: Sales Team</span>
+            <span className="cal-preview-chip">Example Filters: Skip Internal, Skip OOO</span>
+          </div>
+
+          <div className="cal-preview-bar">
+            <div className="cal-preview-week">
+              <div className="cal-preview-arrows">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled
+                  aria-label="Previous week"
+                  title="Connect Outlook to browse weeks"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled
+                  aria-label="Next week"
+                  title="Connect Outlook to browse weeks"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+              <strong className="cal-preview-week-label">{previewWeekLabel}</strong>
+              <span className="cal-preview-sample-note">Sample preview</span>
             </div>
-          ))}
+            <div className="cal-preview-legend">
+              <span><i className="cal-preview-dot tone-sync" /> Syncs</span>
+              <span><i className="cal-preview-dot tone-cancel" /> Syncs as Canceled</span>
+              <span><i className="cal-preview-dot tone-skip" /> Skipped</span>
+            </div>
+          </div>
+
+          <div className="cal-preview-grid">
+            {previewDays.map((col) => (
+              <div key={col.day} className="cal-preview-col">
+                <div className="cal-preview-day">
+                  <span>{col.day}</span>
+                  <span className="cal-preview-datenum">{col.dateNum}</span>
+                </div>
+                <div className="cal-preview-events">
+                  {col.events.map((ev) => (
+                    <div key={ev.title} className={`cal-preview-event tone-${ev.tone}`}>
+                      <div className="cal-preview-event-top">
+                        <span className="cal-preview-time">{ev.time}</span>
+                        <span className={`cal-preview-tag tone-${ev.tone}`}>{ev.badge}</span>
+                      </div>
+                      <strong className="cal-preview-name">{ev.title}</strong>
+                      <span className="cal-preview-reason">{ev.reason}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="cal-preview-end">No more events this day</div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     );
@@ -274,6 +459,20 @@ export default function CalendarView({
   return (
     <div className="cal-layout">
       <div className="card cal-main">
+        {/* Single Sample Data Banner when in demo mode */}
+        {microsoftMode === "demo" && (
+          <div className="sample-mode-banner" role="status">
+            <span>
+              <strong>Viewing sample data.</strong> Connect Outlook to see real meetings.
+            </span>
+            {microsoftOAuthConfigured && (
+              <a className="sample-mode-link" href="/api/auth/microsoft/start">
+                Connect Outlook →
+              </a>
+            )}
+          </div>
+        )}
+
         {/* Calendar Toolbar */}
         <div className="cal-toolbar">
           <div className="cal-nav">
@@ -318,52 +517,62 @@ export default function CalendarView({
           </div>
         </div>
 
-        {/* Filter Bar: Calendars + HubSpot Sync Status */}
+        {/* Filter Bar: Clear Checkbox Calendar Toggles + HubSpot Sync Status */}
         <div className="cal-filters">
           <div className="cal-legend">
             {calendars.map((cal) => {
               const color = calColorMap.get(cal.id) || "#0284c7";
-              const hidden = hiddenCalIds.includes(cal.id);
+              const visible = !hiddenCalIds.includes(cal.id);
               return (
-                <button
+                <label
                   key={cal.id}
-                  type="button"
-                  className={`cal-filter-pill ${hidden ? "muted" : ""}`}
-                  onClick={() => toggleCalendarVisibility(cal.id)}
+                  className={`cal-check-toggle ${visible ? "is-on" : "is-off"}`}
                 >
-                  <span className="cal-dot" style={{ background: hidden ? "#cbd5e1" : color }} />
-                  {cal.name}
-                </button>
+                  <input
+                    type="checkbox"
+                    checked={visible}
+                    onChange={() => toggleCalendarVisibility(cal.id)}
+                  />
+                  <span className="cal-dot" style={{ background: visible ? color : "#cbd5e1" }} />
+                  <span>{cal.name}</span>
+                </label>
               );
             })}
           </div>
 
           <div className="cal-status-pills">
             <button
+              type="button"
               className={`cal-filter-pill ${statusFilter === "all" ? "selected" : ""}`}
               onClick={() => setStatusFilter("all")}
             >
               All ({counts.total})
             </button>
             <button
+              type="button"
               className={`cal-filter-pill ${statusFilter === "synced" ? "selected" : ""}`}
+              disabled={counts.synced === 0 && statusFilter !== "synced"}
               onClick={() => setStatusFilter("synced")}
             >
               <span className="cal-dot" style={{ background: "#16a34a" }} />
               Synced ({counts.synced})
             </button>
             <button
+              type="button"
               className={`cal-filter-pill ${statusFilter === "pending" ? "selected" : ""}`}
+              disabled={counts.pending === 0 && statusFilter !== "pending"}
               onClick={() => setStatusFilter("pending")}
             >
               <span className="cal-dot" style={{ background: "#2563eb" }} />
               Pending ({counts.pending})
             </button>
             <button
+              type="button"
               className={`cal-filter-pill ${statusFilter === "skipped" ? "selected" : ""}`}
+              disabled={counts.skipped === 0 && statusFilter !== "skipped"}
               onClick={() => setStatusFilter("skipped")}
             >
-              <span className="cal-dot" style={{ background: "#94a3b8" }} />
+              <span className="cal-dot" style={{ background: "#64748b" }} />
               Skipped ({counts.skipped})
             </button>
           </div>
@@ -371,80 +580,91 @@ export default function CalendarView({
 
         {error && <div className="banner banner-error">{error}</div>}
 
-        {/* WEEK VIEW */}
+        {/* WEEK VIEW — 190px min column width, horizontal scroll, stacked card anatomy */}
         {viewMode === "week" && (
-          <div className="week-grid">
-            {weekDays.map((day) => {
-              const key = dayKey(day);
-              const isToday = key === todayKey;
-              const dayEvents = eventsByDay.get(key) || [];
-              return (
-                <div key={key} className={`week-col ${isToday ? "is-today" : ""}`}>
-                  <div className="week-col-header">
-                    <span className="week-dow">
-                      {day.toLocaleDateString([], { weekday: "short" })}
-                    </span>
-                    <span className={`week-dom ${isToday ? "today-circle" : ""}`}>
-                      {day.getDate()}
-                    </span>
-                  </div>
-                  <div className="week-col-body">
-                    {dayEvents.length === 0 ? (
-                      <div className="week-empty">No meetings</div>
-                    ) : (
-                      dayEvents.map((ev) => {
-                        const color = calColorMap.get(ev.calendarId) || "#0284c7";
+          <div className="week-grid-scroll">
+            <div className="week-grid">
+              {weekDays.map((day) => {
+                const key = dayKey(day);
+                const isToday = key === todayKey;
+                const dayEvents = eventsByDay.get(key) || [];
+                return (
+                  <div key={key} className={`week-col ${isToday ? "is-today" : ""}`}>
+                    <div className="week-col-header">
+                      <span className="week-dow">
+                        {day.toLocaleDateString([], { weekday: "short" })}
+                      </span>
+                      <span className={`week-dom ${isToday ? "today-circle" : ""}`}>
+                        {day.getDate()}
+                      </span>
+                    </div>
+                    <div className="week-col-body">
+                      {dayEvents.map((ev) => {
                         const isSelected = ev.id === selectedEventId;
+                        const tone =
+                          ev.syncStatus === "synced"
+                            ? "sync"
+                            : ev.syncStatus === "pending"
+                              ? "pending"
+                              : ev.syncStatus === "cancelled"
+                                ? "cancel"
+                                : "skip";
+                        const statusLabel =
+                          ev.syncStatus === "synced"
+                            ? "Synced"
+                            : ev.syncStatus === "pending"
+                              ? "Pending"
+                              : ev.syncStatus === "cancelled"
+                                ? "Syncs as Canceled"
+                                : "Skipped";
+                        const primaryContact = ev.externalAttendees?.[0];
+                        const contactLine =
+                          ev.syncStatus === "skipped"
+                            ? ev.syncReason
+                            : ev.syncStatus === "cancelled"
+                              ? "Updates HubSpot to Canceled"
+                              : primaryContact
+                                ? `${primaryContact.name || primaryContact.email}${ev.isRecurring ? " · Recurring" : ""}`
+                                : ev.calendarName;
+                        const timeLabel = ev.isAllDay
+                          ? "All day"
+                          : parseEventDate(ev.start.dateTime).toLocaleTimeString([], {
+                              hour: "numeric",
+                              minute: "2-digit",
+                            });
+
                         return (
                           <button
                             key={ev.id}
                             type="button"
-                            className={`event-card ${isSelected ? "selected" : ""} ${
+                            className={`event-card tone-${tone} ${isSelected ? "selected" : ""} ${
                               ev.isCancelled ? "is-cancelled" : ""
                             }`}
-                            style={{ borderLeftColor: color }}
-                            onClick={() => setSelectedEventId(ev.id)}
+                            onClick={() => {
+                              setUserClosedInspector(false);
+                              setSelectedEventId(ev.id);
+                            }}
                           >
-                            <div className="event-card-top">
-                              <span className="event-time">
-                                {parseEventDate(ev.start.dateTime).toLocaleTimeString([], {
-                                  hour: "numeric",
-                                  minute: "2-digit",
-                                })}
-                              </span>
-                              <span
-                                className={`sync-dot sync-dot-${ev.syncStatus}`}
-                                title={ev.syncReason}
-                              />
-                            </div>
-                            <div className="event-title">{ev.subject}</div>
-                            <div className="event-meta-icons">
-                              {ev.isRecurring && (
-                                <span title="Recurring meeting">
-                                  <Repeat size={11} />
-                                </span>
-                              )}
-                              {ev.onlineMeetingUrl && (
-                                <span title="Teams meeting link">
-                                  <Video size={11} />
-                                </span>
-                              )}
-                              <span className="event-sync-label">
-                                {ev.syncStatus === "synced"
-                                  ? "HubSpot ✓"
-                                  : ev.syncStatus === "pending"
-                                  ? "Pending"
-                                  : "Skipped"}
-                              </span>
-                            </div>
+                            <span className="event-card-time">{timeLabel}</span>
+                            <strong className="event-card-title">{ev.subject}</strong>
+                            <span className="event-card-contact" title={contactLine}>
+                              {contactLine}
+                            </span>
+                            <span className={`event-card-status tone-${tone}`}>
+                              <i className={`event-status-dot tone-${tone}`} />
+                              {statusLabel}
+                            </span>
                           </button>
                         );
-                      })
-                    )}
+                      })}
+                      <div className="cal-preview-end">
+                        {dayEvents.length === 0 ? "No events this day" : "No more events this day"}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -541,13 +761,65 @@ export default function CalendarView({
       {/* EVENT INSPECTOR SIDE PANEL */}
       <aside className="card cal-inspector">
         {!selectedEvent ? (
-          <div className="empty-state" style={{ padding: "48px 16px" }}>
-            <CalendarIcon size={28} color="#94a3b8" style={{ marginBottom: 8 }} />
-            <div style={{ fontWeight: 600, color: "#0f172a", marginBottom: 4 }}>
-              Select any meeting
+          <div className="sync-summary-panel">
+            <h3 className="sync-summary-title">Next Sync Summary</h3>
+            <p className="sync-summary-sub">
+              Overview of the {counts.total} meeting{counts.total === 1 ? "" : "s"} in your current calendar view.
+            </p>
+            <div className="ms-scope-list">
+              <div className="ms-scope-row">
+                <span>Will sync (pending)</span>
+                <strong>{counts.pending}</strong>
+              </div>
+              <div className="ms-scope-row">
+                <span>Already synced</span>
+                <strong>{counts.synced}</strong>
+              </div>
+              <div className="ms-scope-row">
+                <span>Will mark Canceled</span>
+                <strong>{counts.cancelled}</strong>
+              </div>
+              <div className="ms-scope-row">
+                <span>Will skip</span>
+                <strong>{counts.skipped}</strong>
+              </div>
             </div>
-            Click an event on the calendar to inspect its HubSpot CRM sync status, attendees, and
-            Teams link.
+            {events.filter((e) => e.syncStatus === "skipped").length > 0 && (
+              <div className="sync-summary-skips">
+                <div className="meta-label" style={{ fontSize: 12, marginBottom: 6 }}>
+                  Skipped meetings &amp; reasons
+                </div>
+                {events
+                  .filter((e) => e.syncStatus === "skipped")
+                  .slice(0, 4)
+                  .map((ev) => (
+                    <div key={ev.id} className="sync-summary-skip-item">
+                      <strong>{ev.subject}</strong>
+                      <span>{ev.syncReason}</span>
+                    </div>
+                  ))}
+              </div>
+            )}
+            <div className="inline-actions" style={{ marginTop: 14 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onRunSync(true)}
+                disabled={busy !== null}
+              >
+                Preview Dry Run
+              </button>
+              {hubspotConnected && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={onRequestLiveSync}
+                  disabled={busy !== null}
+                >
+                  Sync Now
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div>
@@ -565,8 +837,12 @@ export default function CalendarView({
               </div>
               <button
                 className="btn btn-sm"
-                onClick={() => setSelectedEventId(null)}
-                aria-label="Close inspector"
+                onClick={() => {
+                  setUserClosedInspector(true);
+                  setSelectedEventId(null);
+                }}
+                aria-label="Show next sync summary"
+                title="Show next sync summary"
               >
                 <X size={14} />
               </button>
@@ -582,7 +858,7 @@ export default function CalendarView({
                 {selectedEvent.syncStatus === "pending" && hubspotConnected && (
                   <button
                     className="btn btn-primary btn-sm"
-                    onClick={() => onRunSync(false)}
+                    onClick={onRequestLiveSync}
                     disabled={busy !== null}
                   >
                     <Play size={12} /> {busy === "sync" ? "Syncing..." : "Sync Now to HubSpot"}

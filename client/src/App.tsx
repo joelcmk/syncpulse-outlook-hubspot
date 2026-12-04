@@ -18,7 +18,7 @@ import {
   Unplug,
   XCircle,
 } from "lucide-react";
-import CalendarView from "./CalendarView";
+import CalendarView, { CalendarViewCounts } from "./CalendarView";
 import LandingPage from "./LandingPage";
 import PulseLogo from "./PulseLogo";
 
@@ -138,6 +138,21 @@ function formatRelativeTime(iso?: string | null): string {
   return `${diffDays} ${diffDays === 1 ? "day" : "days"} ago`;
 }
 
+function formatSyncTimestamp(iso?: string | null): string {
+  if (!iso) return "Never";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const now = new Date();
+  const timeStr = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfToday - startOfTarget) / 86_400_000);
+  if (diffDays === 0) return `Today at ${timeStr}`;
+  if (diffDays === 1) return `Yesterday at ${timeStr}`;
+  const dateStr = d.toLocaleDateString([], { month: "short", day: "numeric" });
+  return `${dateStr} at ${timeStr}`;
+}
+
 export default function App() {
   const [state, setState] = useState<PublicState | null>(null);
   const [unauthMeta, setUnauthMeta] = useState<UnauthMeta | null>(null);
@@ -150,6 +165,25 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<"calendar" | "dashboard">("calendar");
   const [syncVersion, setSyncVersion] = useState(0);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [calendarCounts, setCalendarCounts] = useState<CalendarViewCounts>({
+    total: 0,
+    synced: 0,
+    pending: 0,
+    skipped: 0,
+    cancelled: 0,
+  });
+  const [syncConfirmOpen, setSyncConfirmOpen] = useState(false);
+  const [lastDryRunAt, setLastDryRunAt] = useState<string | null>(null);
+
+  function jumpToConnection(provider: "hubspot" | "microsoft") {
+    setActiveTab("dashboard");
+    window.setTimeout(() => {
+      document.getElementById(`connection-${provider}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 60);
+  }
 
   async function fetchStatus() {
     try {
@@ -325,6 +359,12 @@ export default function App() {
       if (data.state) setState(data.state);
       setSyncVersion((v) => v + 1);
       if (!resp.ok) throw new Error(data.error || "Sync failed");
+      if (dryRun) {
+        setLastDryRunAt(new Date().toISOString());
+      } else {
+        setLastDryRunAt(null);
+        setSyncConfirmOpen(false);
+      }
       const s = data.summary;
       setBanner({
         type: s.errors > 0 ? "error" : "success",
@@ -404,30 +444,37 @@ export default function App() {
           </div>
         </div>
         <div className="top-actions">
-          <button
-            className="btn"
-            onClick={() => runSync(true)}
-            disabled={busy !== null || !state.microsoft?.connected}
-            title={!state.microsoft?.connected ? "Connect Outlook first" : "Preview what will sync without modifying HubSpot"}
-          >
-            <Eye size={15} />
-            {busy === "dry-run" ? "Previewing..." : "Preview Sync (Dry Run)"}
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={() => runSync(false)}
-            disabled={busy !== null || !state.microsoft?.connected || !state.hubspot?.connected}
-            title={
-              !state.microsoft?.connected
-                ? "Connect Outlook first"
-                : !state.hubspot?.connected
-                  ? "Connect HubSpot first"
-                  : "Sync Outlook meetings to HubSpot now"
-            }
-          >
-            <Play size={15} />
-            {busy === "sync" ? "Syncing..." : "Sync Now to HubSpot"}
-          </button>
+          <div className="top-sync-group">
+            <div className="top-sync-buttons">
+              <button
+                className="btn"
+                onClick={() => runSync(true)}
+                disabled={busy !== null || !state.microsoft?.connected}
+                title={!state.microsoft?.connected ? "Connect Outlook to preview." : "Preview what will sync without modifying HubSpot"}
+              >
+                <Eye size={15} />
+                {busy === "dry-run" ? "Previewing..." : "Preview Sync (Dry Run)"}
+              </button>
+              {state.microsoft?.connected && (
+                <button
+                  className="btn btn-primary"
+                  onClick={() => setSyncConfirmOpen(true)}
+                  disabled={busy !== null || !state.hubspot?.connected}
+                  title={
+                    !state.hubspot?.connected
+                      ? "Connect HubSpot first"
+                      : "Sync Outlook meetings to HubSpot now"
+                  }
+                >
+                  <Play size={15} />
+                  {busy === "sync" ? "Syncing..." : "Sync Now to HubSpot"}
+                </button>
+              )}
+            </div>
+            {!state.microsoft?.connected && (
+              <span className="top-sync-hint">Connect Outlook to preview.</span>
+            )}
+          </div>
 
           <div className="avatar-menu-wrap">
             <button
@@ -440,6 +487,9 @@ export default function App() {
             >
               <span className="avatar-circle">
                 {(state.microsoft?.userEmail?.[0] || "H").toUpperCase()}
+              </span>
+              <span className="avatar-workspace">
+                {state.hubspot?.accountType === "DEVELOPER_TEST" ? "HubSpot Sandbox" : "HubSpot CRM"}
               </span>
               <ChevronDown size={14} className="avatar-chevron" />
             </button>
@@ -469,24 +519,38 @@ export default function App() {
         </div>
       </header>
 
-      {/* Single Actionable Status Banner when Outlook is disconnected */}
+      {/* Compact 2-step setup strip when Outlook is not yet connected */}
       {!state.microsoft?.connected && (
-        <div className="connect-banner">
-          <div className="connect-banner-text">
-            <span className="stat-dot dot-red" />
-            <span>
-              <strong>Outlook is disconnected</strong> — connect it to start syncing your calendars to HubSpot.
+        <div className="setup-progress-bar" role="region" aria-label="Setup progress">
+          <div className="setup-steps">
+            <span className="setup-step is-done">
+              <CheckCircle2 size={15} />
+              <span>1. HubSpot connected</span>
+            </span>
+            <span className="setup-divider" aria-hidden="true" />
+            <span className="setup-step is-current">
+              <span className="setup-step-num">2</span>
+              <span>Connect Outlook (read-only) to load calendars</span>
             </span>
           </div>
-          {state.oauthConfigured.microsoft ? (
-            <a className="btn btn-primary btn-sm" href="/api/auth/microsoft/start">
-              <Link2 size={14} /> Connect Outlook
+          <div className="setup-actions">
+            <a
+              className="setup-jump-link"
+              href="#outlook-connect-card"
+              onClick={(e) => {
+                e.preventDefault();
+                if (activeTab !== "calendar") setActiveTab("calendar");
+                window.setTimeout(() => {
+                  document.getElementById("outlook-connect-card")?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                  });
+                }, 40);
+              }}
+            >
+              Go to Outlook setup →
             </a>
-          ) : (
-            <button className="btn btn-primary btn-sm" onClick={enableDemoOutlook} disabled={busy !== null}>
-              Preview with sample events
-            </button>
-          )}
+          </div>
         </div>
       )}
 
@@ -530,77 +594,100 @@ export default function App() {
 
       {/* Quick Health Stats */}
       <div className="stats-strip">
-        <div className="stat-box">
+        <button
+          type="button"
+          className="stat-box stat-box-clickable"
+          onClick={() => jumpToConnection("hubspot")}
+          title="View HubSpot connection in Health & Logs"
+        >
           <div className="stat-label">HubSpot Status</div>
           <div className="stat-status-row">
             <span className={`stat-dot ${state.hubspot?.connected ? "dot-green" : "dot-red"}`} />
             <span className="stat-num-sm">
-              {state.hubspot?.connected ? "Healthy" : "Disconnected"}
+              {state.hubspot?.connected ? "Connected" : "Not connected"}
             </span>
           </div>
           <div className="stat-sub">
             {state.hubspot?.connected
               ? `${state.hubspot.accountType === "DEVELOPER_TEST" ? "HubSpot Sandbox" : "HubSpot CRM"} · Checked ${formatRelativeTime(state.hubspot.lastCheckedAt)}`
-              : "Reconnect in Health & Logs"}
+              : "Click to reconnect in Health & Logs"}
           </div>
-        </div>
-        <div className="stat-box">
+        </button>
+
+        <button
+          type="button"
+          className="stat-box stat-box-clickable"
+          onClick={() => jumpToConnection("microsoft")}
+          title="View Outlook connection in Health & Logs"
+        >
           <div className="stat-label">Outlook Status</div>
           <div className="stat-status-row">
-            <span
-              className={`stat-dot ${
-                state.microsoft?.connected
-                  ? state.microsoft.mode === "demo"
-                    ? "dot-amber"
-                    : "dot-green"
-                  : "dot-red"
-              }`}
-            />
+            <span className={`stat-dot ${state.microsoft?.connected ? "dot-green" : "dot-red"}`} />
             <span className="stat-num-sm">
-              {state.microsoft?.connected
-                ? state.microsoft.mode === "demo"
-                  ? "Sample Mode"
-                  : "Healthy"
-                : "Disconnected"}
+              {state.microsoft?.connected ? "Connected" : "Not connected"}
             </span>
           </div>
           <div className="stat-sub">
             {state.microsoft?.connected
-              ? state.microsoft.userEmail || "Connected"
+              ? state.microsoft.userEmail || "Manage calendars in Health & Logs"
               : "Action needed — connect Outlook"}
           </div>
-        </div>
+        </button>
+
         <div className="stat-box">
-          <div className="stat-label">Synced Meetings</div>
+          <div className="stat-label">Total Synced</div>
           <div className="stat-num">{state.syncedCount}</div>
           <div className="stat-sub">
-            {state.microsoft?.mode === "demo"
-              ? `${state.syncedCount} from sample data`
-              : state.syncedCount === 1
-                ? "1 total synced to HubSpot"
-                : `${state.syncedCount} total synced to HubSpot`}
+            {!state.microsoft?.connected
+              ? `${state.syncedCount} total, 0 pending`
+              : `${calendarCounts.synced} synced, ${calendarCounts.pending} pending in view`}
           </div>
         </div>
+
         <div className="stat-box">
           <div className="stat-label">
-            {!state.microsoft?.connected && state.lastSyncAt ? "Last Successful Sync" : "Last Sync Run"}
+            {!state.microsoft?.connected && state.lastSyncAt ? "Last Sync" : "Last Sync Run"}
           </div>
-          <div
-            className="stat-num-sm"
-            style={{ marginTop: 6 }}
-            title={state.lastSyncAt ? formatTime(state.lastSyncAt) : "No sync has run yet"}
-          >
-            {formatRelativeTime(state.lastSyncAt)}
-          </div>
-          <div className="stat-sub">
-            {!state.lastSyncAt
-              ? "Waiting for first sync"
-              : !state.microsoft?.connected
-                ? "Before disconnect"
-                : state.microsoft.mode === "demo"
-                  ? "Sample preview run"
-                  : `${state.syncedCount} synced, ${state.auditLog.filter((e) => e.action === "error").length} errors`}
-          </div>
+          {(() => {
+            const latestEntry = state.auditLog[0];
+            const isDryRunLatest =
+              Boolean(lastDryRunAt) ||
+              (latestEntry?.action === "dry_run" &&
+                (!state.lastSyncAt || Date.parse(latestEntry.timestamp) >= Date.parse(state.lastSyncAt)));
+            const dryRunTs = lastDryRunAt || latestEntry?.timestamp;
+            return (
+              <>
+                <div
+                  className="stat-num-sm"
+                  style={{ marginTop: 6 }}
+                  title={
+                    isDryRunLatest && dryRunTs
+                      ? formatTime(dryRunTs)
+                      : state.lastSyncAt
+                        ? formatTime(state.lastSyncAt)
+                        : "No sync has run yet"
+                  }
+                >
+                  {isDryRunLatest && dryRunTs
+                    ? `Previewed ${formatRelativeTime(dryRunTs).toLowerCase()}`
+                    : !state.microsoft?.connected && state.lastSyncAt
+                      ? formatSyncTimestamp(state.lastSyncAt)
+                      : formatRelativeTime(state.lastSyncAt)}
+                </div>
+                <div className="stat-sub">
+                  {isDryRunLatest
+                    ? "No changes sent to HubSpot"
+                    : !state.lastSyncAt
+                      ? "Waiting for first sync"
+                      : !state.microsoft?.connected
+                        ? state.auditLog.some((e) => e.calendarName.includes("Shared — Enterprise Sales Demos"))
+                          ? "Sample data · Before Outlook disconnected."
+                          : "Before Outlook was disconnected."
+                        : `${state.syncedCount} synced, ${state.auditLog.filter((e) => e.action === "error").length} errors`}
+                </div>
+              </>
+            );
+          })()}
         </div>
       </div>
 
@@ -610,18 +697,21 @@ export default function App() {
           hubspotPortalId={state.hubspot?.portalId}
           hubspotUiDomain={state.hubspot?.uiDomain}
           microsoftConnected={Boolean(state.microsoft?.connected)}
+          microsoftMode={state.microsoft?.mode}
           microsoftOAuthConfigured={Boolean(state.oauthConfigured?.microsoft)}
           syncVersion={syncVersion}
           busy={busy}
           onRunSync={runSync}
+          onRequestLiveSync={() => setSyncConfirmOpen(true)}
           onEnableDemo={enableDemoOutlook}
+          onCountsChange={setCalendarCounts}
         />
       ) : (
         <>
           {/* Connection Cards */}
       <div className="grid-2">
         {/* HubSpot Card */}
-        <section className="card">
+        <section id="connection-hubspot" className="card">
           <div className="card-header">
             <div>
               <h2 className="card-title">
@@ -708,7 +798,7 @@ export default function App() {
         </section>
 
         {/* Microsoft Outlook Card */}
-        <section className="card">
+        <section id="connection-microsoft" className="card">
           <div className="card-header">
             <div>
               <h2 className="card-title">
@@ -787,27 +877,40 @@ export default function App() {
               </div>
             </>
           ) : (
-            <>
+            <div className="ms-connect-empty">
               <p className="help-text" style={{ marginTop: 0 }}>
-                Connect a real Microsoft 365 account (after adding <code>MICROSOFT_CLIENT_ID</code> in{" "}
-                <code>.env</code>), or use <strong>Sample Outlook Mode</strong> to test syncing recurring, shared,
-                and cancelled meetings into your HubSpot Test Account right now.
+                Authorize read-only calendar access via Microsoft Graph (<code>Calendars.Read</code>). SyncPulse
+                never edits Outlook events or reads email bodies, and you can disconnect in one click.
               </p>
+              <div className="ms-scope-list">
+                <div className="ms-scope-row">
+                  <span>Permissions</span>
+                  <code>User.Read · Calendars.Read</code>
+                </div>
+                <div className="ms-scope-row">
+                  <span>Calendars</span>
+                  <span>Primary, shared &amp; recurring series</span>
+                </div>
+                <div className="ms-scope-row">
+                  <span>Dry-Run safety</span>
+                  <span>Preview all changes before syncing</span>
+                </div>
+              </div>
               <div className="inline-actions">
                 {state.oauthConfigured.microsoft ? (
-                  <a className="btn btn-dark" href="/api/auth/microsoft/start">
-                    <Link2 size={14} /> Connect Microsoft 365 (OAuth)
+                  <a className="btn btn-primary" href="/api/auth/microsoft/start">
+                    <Link2 size={14} /> Connect Microsoft 365
                   </a>
                 ) : (
-                  <button className="btn btn-dark" disabled title="Add MICROSOFT_CLIENT_ID & SECRET in .env">
-                    <Link2 size={14} /> Microsoft OAuth (Set .env keys)
+                  <button className="btn btn-dark" disabled title="Microsoft OAuth is not configured on this server">
+                    <Link2 size={14} /> Microsoft OAuth unavailable
                   </button>
                 )}
                 <button className="btn" onClick={enableDemoOutlook} disabled={busy !== null}>
-                  <Activity size={14} /> Use Sample Outlook Events
+                  <Activity size={14} /> See demo with sample data
                 </button>
               </div>
-            </>
+            </div>
           )}
         </section>
       </div>
@@ -1096,6 +1199,49 @@ export default function App() {
         )}
       </section>
         </>
+      )}
+
+      {/* Sync Now Confirmation Modal */}
+      {syncConfirmOpen && (
+        <div
+          className="sync-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sync-confirm-title"
+          onClick={() => {
+            if (busy !== "sync") setSyncConfirmOpen(false);
+          }}
+        >
+          <div className="sync-modal" onClick={(e) => e.stopPropagation()}>
+            <h3 id="sync-confirm-title" className="sync-modal-title">
+              Sync meetings to HubSpot?
+            </h3>
+            <p className="sync-modal-body">
+              Sync <strong>{calendarCounts.pending}</strong> pending, skip{" "}
+              <strong>{calendarCounts.skipped}</strong>,{" "}
+              <strong>{calendarCounts.synced}</strong> already synced
+              {calendarCounts.cancelled > 0 ? `, and update ${calendarCounts.cancelled} canceled` : ""}. Continue?
+            </p>
+            <div className="sync-modal-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setSyncConfirmOpen(false)}
+                disabled={busy === "sync"}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => runSync(false)}
+                disabled={busy === "sync"}
+              >
+                <Play size={14} /> {busy === "sync" ? "Syncing..." : "Confirm & Sync Now"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
