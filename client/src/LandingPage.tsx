@@ -31,6 +31,7 @@ interface LandingPageProps {
   onHsTokenChange: (val: string) => void;
   onConnectToken: (e: React.FormEvent) => void;
   busy: string | null;
+  onOpenGuide: () => void;
 }
 
 type PreviewFilter = "all" | "created" | "cancelled" | "skipped";
@@ -179,6 +180,7 @@ export default function LandingPage({
   onHsTokenChange,
   onConnectToken,
   busy,
+  onOpenGuide,
 }: LandingPageProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [previewHighlighted, setPreviewHighlighted] = useState(false);
@@ -269,6 +271,15 @@ export default function LandingPage({
             <a href="#pricing">Pricing</a>
             <a href="#security">Security</a>
             <a href="#faq">FAQ</a>
+            <a
+              href="/guide"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenGuide();
+              }}
+            >
+              Beta Guide
+            </a>
             {oauthConfigured.hubspot && (
               <a className="btn btn-primary btn-sm" href="/api/auth/hubspot/start">
                 <Link2 size={13} /> Connect HubSpot
@@ -921,6 +932,15 @@ export default function LandingPage({
             <h5>Product</h5>
             <a href="#features">Features</a>
             <a href="#pricing">Pricing</a>
+            <a
+              href="/guide"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenGuide();
+              }}
+            >
+              Beta Quick-Start Guide
+            </a>
             <a href="/docs" target="_blank" rel="noreferrer">
               Docs
             </a>

@@ -3295,3 +3295,268 @@ html {
   gap: 10px;
   margin-top: 6px;
 }
+
+/* ==========================================================================
+   Beta Quick-Start Guide (/guide)
+   ========================================================================== */
+
+.guide-page {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.guide-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.guide-container {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 40px 20px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.guide-hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 36px 32px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.guide-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #fff1ee;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin-bottom: 14px;
+}
+
+.guide-title {
+  margin: 0 0 20px;
+  font-size: clamp(26px, 3.6vw, 34px);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.guide-hero-cta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.guide-safety-line {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+  max-width: 66ch;
+}
+
+.guide-cta-footnote {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--subtle);
+}
+
+.guide-video-row {
+  margin-top: 14px;
+}
+
+.guide-video-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--subtle);
+  text-decoration: none;
+}
+
+.guide-video-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.guide-steps-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guide-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.guide-section-header h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.015em;
+}
+
+.guide-total-time {
+  font-size: 13.5px;
+  color: var(--subtle);
+  font-weight: 500;
+}
+
+.guide-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guide-step-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 22px;
+}
+
+.guide-step-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.guide-step-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #fff1ee;
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.guide-step-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-step-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+
+.guide-step-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.guide-step-time {
+  font-size: 12.5px;
+  color: var(--subtle);
+  font-weight: 500;
+}
+
+.guide-step-summary {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.guide-steps-cta {
+  padding-top: 6px;
+}
+
+.guide-feedback-card {
+  background: var(--navy);
+  color: #f8fafc;
+  border-radius: 16px;
+  padding: 28px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.guide-feedback-copy h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: #ffffff;
+}
+
+.guide-feedback-copy p {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  color: #cbd5e1;
+  line-height: 1.55;
+}
+
+.guide-feedback-questions {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: #e2e8f0;
+}
+
+.guide-feedback-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.guide-feedback-actions .btn:not(.btn-primary) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.guide-feedback-actions .btn:not(.btn-primary):hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+@media (max-width: 760px) {
+  .guide-hero {
+    padding: 24px 20px;
+  }
+
+  .guide-safety-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .guide-step-card {
+    padding: 18px 16px;
+  }
+
+  .guide-feedback-card {
+    padding: 22px 20px;
+  }
+}

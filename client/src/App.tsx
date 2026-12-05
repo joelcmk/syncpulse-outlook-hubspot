@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  BookOpen,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -18,6 +19,7 @@ import {
   Unplug,
   XCircle,
 } from "lucide-react";
+import BetaGuidePage from "./BetaGuidePage";
 import CalendarView, { CalendarViewCounts } from "./CalendarView";
 import LandingPage from "./LandingPage";
 import PulseLogo from "./PulseLogo";
@@ -174,6 +176,21 @@ export default function App() {
   });
   const [syncConfirmOpen, setSyncConfirmOpen] = useState(false);
   const [lastDryRunAt, setLastDryRunAt] = useState<string | null>(null);
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  function navigateTo(path: string) {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, "", path);
+      setPathname(path);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function jumpToConnection(provider: "hubspot" | "microsoft") {
     setActiveTab("dashboard");
@@ -384,6 +401,17 @@ export default function App() {
     setState(await resp.json());
   }
 
+  const isGuideRoute = pathname === "/guide" || pathname === "/beta-guide";
+
+  if (isGuideRoute) {
+    return (
+      <BetaGuidePage
+        isConnected={Boolean(state?.hubspot?.connected)}
+        onNavigateHome={() => navigateTo("/")}
+      />
+    );
+  }
+
   if (!state && unauthMeta) {
     return (
       <LandingPage
@@ -395,6 +423,7 @@ export default function App() {
         onHsTokenChange={setHsToken}
         onConnectToken={connectHubSpotToken}
         busy={busy}
+        onOpenGuide={() => navigateTo("/guide")}
       />
     );
   }
@@ -503,6 +532,16 @@ export default function App() {
                       : "HubSpot CRM"}
                   </span>
                 </div>
+                <button
+                  type="button"
+                  className="avatar-dropdown-item"
+                  onClick={() => {
+                    setAvatarOpen(false);
+                    navigateTo("/guide");
+                  }}
+                >
+                  <BookOpen size={14} /> Beta Quick-Start Guide
+                </button>
                 <button
                   type="button"
                   className="avatar-dropdown-item"
